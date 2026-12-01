@@ -3,6 +3,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconeEnvoyer } from '@/components/icones';
@@ -29,6 +30,35 @@ import { useCouleurs, useStyles, type Palette } from '@/lib/theme';
  * Les messages qui se suivent sont collés (coins resserrés du côté de l'auteur), le prénom n'apparaît
  * qu'au-dessus du premier et le petit rond de l'auteur qu'à côté du dernier.
  */
+/** Ton message monte depuis le champ (direction street, 1er décembre) */
+const MonteDuChamp = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 28 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }] },
+}).duration(260);
+
+/** « Pschit » : trois points de peinture partent du bouton d'envoi */
+const Pschit = new Keyframe({
+  0: { opacity: 0.9, transform: [{ translateY: 0 }, { scale: 1 }] },
+  100: { opacity: 0, transform: [{ translateY: -40 }, { scale: 0.5 }] },
+}).duration(520);
+
+function PointsDePeinture() {
+  const styles = useStyles(creerStyles);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const minuteur = setTimeout(() => setVisible(false), 700);
+    return () => clearTimeout(minuteur);
+  }, []);
+  if (!visible) return null;
+  return (
+    <View pointerEvents="none" style={styles.pschit}>
+      {[0, 60, 120].map((delai) => (
+        <Animated.View key={delai} entering={Pschit.delay(delai)} style={styles.pointPeinture} />
+      ))}
+    </View>
+  );
+}
+
 function Bulle({
   message,
   deMoi,
@@ -56,7 +86,7 @@ function Bulle({
     ? { borderTopRightRadius: debutGroupe ? 18 : 4, borderBottomRightRadius: finGroupe ? 18 : 4 }
     : { borderTopLeftRadius: debutGroupe ? 18 : 4, borderBottomLeftRadius: finGroupe ? 18 : 4 };
   return (
-    <View style={finGroupe && styles.finGroupe}>
+    <Animated.View entering={deMoi && message.enAttente ? MonteDuChamp : undefined} style={finGroupe && styles.finGroupe}>
       {place.separateur && <Text style={styles.separateur}>{texteSeparateur(place.separateur)}</Text>}
       {!deMoi && avecPrenoms && place.avecPrenom && (
         <View style={styles.ligneP}>
@@ -92,7 +122,7 @@ function Bulle({
           <Text style={[styles.bulleTexte, deMoi && styles.bulleTexteMoi]}>{message.texte}</Text>
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -183,6 +213,7 @@ export function FilConversation({
   const [echecLecture, setEchecLecture] = useState(false);
   const [texte, setTexte] = useState('');
   const [echecEnvoi, setEchecEnvoi] = useState(false);
+  const [pschit, setPschit] = useState(0);
   const liste = useRef<FlatList<ElementDuFil>>(null);
   const { type, id } = fil;
 
@@ -316,6 +347,7 @@ export function FilConversation({
     setMessages((avant) => [...(avant ?? []), provisoire]);
     setTexte('');
     setEchecEnvoi(false);
+    setPschit((n) => n + 1);
     const envoye = await envoyerDansFil({ type, id }, propre);
     if (envoye) {
       setMessages((avant) => [
@@ -375,6 +407,7 @@ export function FilConversation({
         </Text>
       )}
       <View style={[styles.saisie, { paddingBottom: Math.max(bottom, 12) }]}>
+        {pschit > 0 && <PointsDePeinture key={pschit} />}
         <TextInput
           value={texte}
           onChangeText={setTexte}
@@ -478,4 +511,6 @@ const creerStyles = (c: Palette) =>
       color: c.encre,
     },
     envoyer: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    pschit: { position: 'absolute', right: 22, top: -4, flexDirection: 'row', gap: 6 },
+    pointPeinture: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.creerFin },
   });

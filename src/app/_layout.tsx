@@ -1,5 +1,7 @@
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker/400Regular';
+import { SedgwickAveDisplay_400Regular } from '@expo-google-fonts/sedgwick-ave-display/400Regular';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +11,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CalqueEffets } from '@/components/calque-effets';
 import { GestionNotifications } from '@/components/gestion-notifications';
 import { ToastAnnulation } from '@/components/toast-annulation';
 import { FournisseurCompte } from '@/lib/compte';
@@ -62,6 +65,7 @@ function Navigation() {
             />
           </Stack>
           <ToastAnnulation />
+          <CalqueEffets />
           <GestionNotifications />
          </FournisseurPhoto>
          </FournisseurMesSports>
@@ -76,6 +80,8 @@ export default function Racine() {
   const [chargees, erreur] = useFonts({
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
+    SedgwickAveDisplay_400Regular,
+    PermanentMarker_400Regular,
   });
 
   useEffect(() => {

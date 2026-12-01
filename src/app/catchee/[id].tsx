@@ -15,10 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatars } from '@/components/avatars';
 import { RondToiQuiArrive } from '@/components/rond-toi';
 import { Balle } from '@/components/balle';
+import { BarrePlaces } from '@/components/barre-places';
 import { Bouton } from '@/components/bouton';
+import { Peinture } from '@/components/peinture';
 import { IconeInfo, IconeInviter } from '@/components/icones';
 import { Durees, Espaces, Polices, Ressorts, Tailles } from '@/constants/theme';
-import { quandPhrase, texteAttente } from '@/lib/formats';
+import { placesLibres, quandPhrase, texteAttente } from '@/lib/formats';
 import { usePremiersConseils } from '@/lib/conseils';
 import { inviter } from '@/lib/invitation';
 import { activerNotifications, permissionNotifications, type Permission } from '@/lib/notifications';
@@ -105,10 +107,17 @@ export default function Catchee() {
           <View style={styles.attente}>
             <View style={styles.equipe}>
               <Avatars initiales={session.inscrits.filter((nom) => nom !== 'Toi')} max={4} />
-              <RondToiQuiArrive delai={650} />
+              {/* Ton rond arrive quand la peinture « catch ! » s'est effacée */}
+              <RondToiQuiArrive delai={surLeWeb ? 650 : 2200} />
             </View>
             <Text style={styles.attenteTexte}>{texteAttente(session)}</Text>
           </View>
+          {/* Tu as pris la dernière place : la barre est pleine et dit « complet » au marqueur */}
+          {placesLibres(session) === 0 && (
+            <View style={styles.complet}>
+              <BarrePlaces session={session} />
+            </View>
+          )}
           <Text style={styles.texte}>
             {session.titre} · {quandPhrase(session)}
           </Text>
@@ -155,6 +164,9 @@ export default function Catchee() {
           </>
         )}
       </Animated.View>
+
+      {/* Direction street (1er décembre) : la bombe repeint l'écran, « catch ! », puis la peinture s'efface */}
+      {!surLeWeb && <Peinture mot="catch !" sortie="efface" />}
     </SafeAreaView>
   );
 }
@@ -185,4 +197,5 @@ const creerStyles = (c: Palette) =>
     equipe: { flexDirection: 'row', alignItems: 'center' },
     attenteTexte: { ...Polices.texteDemi, fontSize: Tailles.courant, color: c.encre },
     actions: { gap: 10, paddingBottom: 16 },
+    complet: { alignSelf: 'stretch', marginBottom: 8 },
   });

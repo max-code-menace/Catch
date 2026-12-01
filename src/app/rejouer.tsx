@@ -7,10 +7,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bouton } from '@/components/bouton';
 import { Chargement } from '@/components/chargement';
 import { EcranSecondaire } from '@/components/ecran-secondaire';
-import { IconeCoche } from '@/components/icones';
+import { CocheMarqueur } from '@/components/coche-marqueur';
 import { PictoSport } from '@/components/picto-sport';
-import { Polices, Rayons, Tailles } from '@/constants/theme';
-import { prevenir } from '@/lib/alerte';
+import { Polices, Tailles } from '@/constants/theme';
+import { pasDeReseau } from '@/lib/effets';
 import { vibrer } from '@/lib/haptics';
 import { lireQuestion, repondre, type QuestionRejouer } from '@/lib/potes';
 import { useCouleurs, useStyles, type Palette } from '@/lib/theme';
@@ -50,7 +50,7 @@ export default function Rejouer() {
     setEnvoi(false);
     if (resultat === null) {
       vibrer.erreur();
-      prevenir('Pas de réseau', 'Ta réponse n’est pas partie.');
+      pasDeReseau('Envoyé', 'Ta réponse n’est pas partie.');
       return;
     }
     if (resultat.length) vibrer.succes();
@@ -139,9 +139,7 @@ export default function Rejouer() {
               <Text style={styles.prenom} numberOfLines={1}>
                 {j.prenom}
               </Text>
-              <View style={[styles.coche, oui && styles.cocheOui]}>
-                {oui && <IconeCoche couleur={c.surRouge} taille={16} />}
-              </View>
+              <CocheMarqueur cochee={oui} />
             </Pressable>
           );
         })}
@@ -176,16 +174,6 @@ const creerStyles = (c: Palette) =>
     rond: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
     rondTexte: { fontFamily: Polices.titre, fontSize: Tailles.accent, color: c.surAvatar },
     prenom: { flex: 1, ...Polices.texteDemi, fontSize: Tailles.texte, color: c.encre },
-    coche: {
-      width: 28,
-      height: 28,
-      borderRadius: Rayons.pilule,
-      borderWidth: 2,
-      borderColor: c.trait,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cocheOui: { borderColor: c.rouge, backgroundColor: c.rouge },
     resultat: { alignItems: 'center', gap: 16, paddingTop: 24 },
     ronds: { flexDirection: 'row' },
     grandRond: {

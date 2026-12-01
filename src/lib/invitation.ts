@@ -3,6 +3,7 @@ import { Platform, Share } from 'react-native';
 
 import { lienSession } from '@/constants/liens';
 import type { Session } from '@/donnees/sessions';
+import { bulleInvitation } from '@/lib/effets';
 import { quandPhrase } from '@/lib/formats';
 
 /** « Foot jeudi 19h, Parc du Cinquantenaire (Bruxelles) » */
@@ -15,6 +16,8 @@ function resume(session: Session) {
 export async function inviter(session: Session) {
   const lien = lienSession(session.id);
   const texte = `Viens jouer : ${resume(session)}. Rejoins la session ici :`;
+  // Direction street : l'invitation s'envole vers le coin, puis la feuille de partage s'ouvre
+  if (bulleInvitation()) await new Promise((fin) => setTimeout(fin, 550));
   try {
     if (Platform.OS === 'ios') {
       // Sur iPhone, le lien est passé à part pour avoir un bel aperçu dans Messages

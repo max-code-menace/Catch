@@ -27,12 +27,20 @@ export function BarrePlaces({ session }: { session: Session }) {
     <View style={styles.ligne}>
       <View style={styles.cases} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {points.map((point, i) => (
-          <View key={i} style={[styles.case, styles[point], point === 'libre' && urgent && styles.urgent]} />
+          <View
+            key={i}
+            style={[
+              styles.case,
+              styles[point],
+              point === 'libre' && urgent && styles.urgent,
+              libres === 0 && i === points.length - 1 && styles.derniere,
+            ]}
+          />
         ))}
       </View>
       {libres === 0 ? (
-        <Text maxFontSizeMultiplier={1.3} style={styles.complet}>
-          Complet
+        <Text maxFontSizeMultiplier={1.3} accessibilityLabel="Complet" style={styles.complet}>
+          complet
         </Text>
       ) : (
         <Text
@@ -58,5 +66,7 @@ const creerStyles = (c: Palette) =>
     urgent: { backgroundColor: c.orangeDoux, borderWidth: 1.5, borderColor: c.orange },
     compte: { minWidth: 44, textAlign: 'right', fontFamily: Polices.titre, fontSize: Tailles.accent, color: c.rougeTexte },
     total: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.texteSecondaire },
-    complet: { minWidth: 44, textAlign: 'right', ...Polices.texteDemi, fontSize: Tailles.aide, color: c.texteSecondaire },
+    // Session pleine (direction street) : la dernière case passe en orange, « complet » écrit au marqueur
+    derniere: { backgroundColor: c.creerFin },
+    complet: { minWidth: 44, textAlign: 'right', fontFamily: Polices.marqueur, fontSize: Tailles.accent, color: c.creerFin, transform: [{ rotate: '-4deg' }] },
   });

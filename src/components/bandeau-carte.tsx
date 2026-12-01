@@ -39,7 +39,7 @@ export function BandeauCarte({ cle, titre, texte, action, duree, onFini }: Props
     <View pointerEvents="box-none" style={[styles.cadre, { top: top + HAUTEUR_BARRE_HAUT + 4 }]}>
       <Animated.View
         key={cle}
-        entering={reduit ? undefined : FadeInUp.springify().dampingRatio(0.7).duration(Durees.emphasized + 100)}
+        entering={reduit ? undefined : FadeInUp.springify().dampingRatio(0.5).duration(Durees.emphasized + 100)}
         exiting={FadeOutUp.duration(Durees.fast)}
         accessibilityLiveRegion="polite"
         style={[styles.bandeau, action && styles.avecAction]}>

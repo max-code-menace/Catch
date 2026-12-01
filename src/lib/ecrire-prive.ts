@@ -2,6 +2,7 @@
 import { router } from 'expo-router';
 
 import { prevenir } from '@/lib/alerte';
+import { pasDeReseau } from '@/lib/effets';
 import { vibrer } from '@/lib/haptics';
 import { ouvrirPrive } from '@/lib/messages';
 
@@ -36,6 +37,6 @@ export async function ecrireA({
   } else if (resultat === 'interdit') {
     prevenir('Impossible d’écrire', `Tu ne peux pas écrire à ${prenom || 'cette personne'} pour l’instant.`);
   } else {
-    prevenir('Pas de réseau', 'La conversation ne s’est pas ouverte.');
+    pasDeReseau('Écrire', 'La conversation ne s’est pas ouverte.');
   }
 }

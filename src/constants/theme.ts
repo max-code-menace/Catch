@@ -20,6 +20,9 @@ export const Palettes = {
     /** creerFin : couleur unie de « + Créer », de l'en-tête du détail et de la carte du Profil (plus de dégradé depuis le 27 novembre). creerDebut : reste pour les ronds « Toi » */
     creerDebut: '#F26A1B',
     creerFin: '#D9361A',
+    /** Mot tagué sur la peinture orange : lettres blanches, contour encre (mêmes valeurs en sombre) */
+    tagTexte: '#FFFFFF',
+    tagContour: '#1C1412',
     surCreer: '#FFFFFF',
     /** Fond translucide sur l'orange de la carte de joueur (menu, interrupteur éteint) */
     voileSurCreer: 'rgba(255,255,255,0.22)',
@@ -85,6 +88,8 @@ export const Palettes = {
     orangeDoux: '#3B2410',
     creerDebut: '#FF7A33',
     creerFin: '#E8432A',
+    tagTexte: '#FFFFFF',
+    tagContour: '#1C1412',
     surCreer: '#FFFFFF',
     /** Fond translucide sur l'orange de la carte de joueur (menu, interrupteur éteint) */
     voileSurCreer: 'rgba(255,255,255,0.22)',
@@ -146,6 +151,10 @@ export const Polices = {
   texte: { fontFamily: SYSTEME, fontWeight: '400' },
   texteMoyen: { fontFamily: SYSTEME, fontWeight: '500' },
   texteDemi: { fontFamily: SYSTEME, fontWeight: '600' },
+  /** Lettres peintes à la bombe : seulement pour les moments d'action (« catch ! », « lancé ! ») */
+  tag: 'SedgwickAveDisplay_400Regular',
+  /** Petits mots écrits au marqueur (« ici ! », « complet », « pas de réseau ») */
+  marqueur: 'PermanentMarker_400Regular',
 } as const;
 
 // Échelle des tailles de texte. Aucun fontSize écrit en chiffres dans un écran.
@@ -170,6 +179,8 @@ export const Tailles = {
   celebration: 36,
   /** Tampon « TEST » sur l'en-tête d'une session de test */
   tampon: 64,
+  /** Mot tagué qui couvre l'écran pendant la peinture (« catch ! ») */
+  motTag: 76,
 } as const;
 
 export const Espaces = {

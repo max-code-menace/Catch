@@ -4,7 +4,7 @@
 // se replie en une ligne en défilant. Dessous, une seule page : la question du moment, les potes, les Catchs en
 // photos, les sports. Plus d'« À venir » : c'est l'onglet Mes sessions.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Image,
   Platform,
@@ -17,10 +17,12 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/bouton';
 import { Chargement } from '@/components/chargement';
+import { CocheMarqueur } from '@/components/coche-marqueur';
 import { Aide, Ecran } from '@/components/ecran';
 import { IconeChevron, IconeMenu, IconePhoto, IconeProfil, IconeVerifie } from '@/components/icones';
 import { SITE } from '@/constants/liens';
@@ -30,6 +32,7 @@ import type { Sport } from '@/donnees/pictos';
 import { NOM_ZONE } from '@/donnees/sessions';
 import { ficheSport } from '@/donnees/sports';
 import { choisir, prevenir } from '@/lib/alerte';
+import { pasDeReseau } from '@/lib/effets';
 import { useCompte, type Compte } from '@/lib/compte';
 import { ecrireA } from '@/lib/ecrire-prive';
 import { quand } from '@/lib/formats';
@@ -122,7 +125,7 @@ function RondAvecPhoto({ prenom }: { prenom: string | null }) {
                 texte: 'Retirer ma photo',
                 destructif: true,
                 onPress: async () => {
-                  if (!(await retirer())) prevenir('Pas de réseau', 'Ta photo n’a pas été retirée. Réessaie.');
+                  if (!(await retirer())) pasDeReseau('Retirée', 'Ta photo n’a pas été retirée. Réessaie.');
                 },
               },
             ]
@@ -148,13 +151,27 @@ function RondAvecPhoto({ prenom }: { prenom: string | null }) {
   );
 }
 
-/** Rond d'un pote : sa photo ou ses deux premières lettres, entouré de rouge s'il est dispo ce soir */
+/** Dispo ce soir : un anneau orange qui bat doucement autour du rond (direction street, 1er décembre) */
+function HaloDispo() {
+  const styles = useStyles(creerStyles);
+  const reduit = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (reduit) return;
+    p.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.out(Easing.quad) }), -1, false));
+  }, [p, reduit]);
+  const style = useAnimatedStyle(() => ({ opacity: 1 - p.get(), transform: [{ scale: 0.95 + 0.35 * p.get() }] }));
+  return <Animated.View pointerEvents="none" style={[styles.halo, style]} />;
+}
+
+/** Rond d'un pote : sa photo ou ses deux premières lettres, entouré d'orange (qui bat) s'il est dispo ce soir */
 function RondPote({ prenom, index, dispo = false, photo }: { prenom: string; index: number; dispo?: boolean; photo?: string | null }) {
   const styles = useStyles(creerStyles);
   const c = useCouleurs();
   const fond = [c.avatar1, c.avatar2, c.avatar3, c.avatar4][index % 4];
   return (
     <View style={[styles.anneauPote, dispo && styles.anneauDispo]}>
+      {dispo && <HaloDispo />}
       <View style={[styles.rondPote, { backgroundColor: fond }]}>
         {photo ? (
           <Image source={{ uri: photo }} style={styles.photo} accessibilityIgnoresInvertColors />
@@ -278,7 +295,7 @@ function QuestionRejouer({ donnees }: { donnees: ReturnType<typeof usePotes> }) 
     setEnvoi(false);
     if (nouveaux === null) {
       vibrer.erreur();
-      prevenir('Pas de réseau', 'Ta réponse n’est pas partie. Réessaie.');
+      pasDeReseau('Envoyé', 'Ta réponse n’est pas partie. Réessaie.');
       return;
     }
     vibrer.succes();
@@ -311,15 +328,16 @@ function QuestionRejouer({ donnees }: { donnees: ReturnType<typeof usePotes> }) 
                 vibrer.selection();
                 setCoches((avant) => (coche ? avant.filter((x) => x !== j.id) : [...avant, j.id]));
               }}
-              style={[styles.choixJoueur, coche && styles.choixJoueurCoche]}>
+              style={styles.choixJoueur}>
               <View style={[styles.miniRond, { backgroundColor: teintes[i % 4] }]}>
                 <Text style={styles.miniRondTexte} maxFontSizeMultiplier={1}>
                   {initiale(j.prenom)}
                 </Text>
               </View>
-              <Text style={[styles.choixJoueurTexte, coche && styles.choixJoueurTexteCoche]} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.choixJoueurTexte} maxFontSizeMultiplier={1.3}>
                 {j.prenom}
               </Text>
+              <CocheMarqueur cochee={coche} taille={20} />
             </Pressable>
           );
         })}
@@ -521,7 +539,7 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
   async function dispo() {
     vibrer.selection();
     const ok = await potes.basculerDispo();
-    if (!ok) prevenir('Pas de réseau', 'Ta dispo n’a pas changé.');
+    if (!ok) pasDeReseau('Dispo', 'Ta dispo n’a pas changé.');
   }
 
   return (
@@ -709,9 +727,7 @@ const creerStyles = (c: Palette) =>
       borderColor: c.trait,
       backgroundColor: c.fond,
     },
-    choixJoueurCoche: { backgroundColor: c.encre, borderColor: c.encre },
     choixJoueurTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.encre },
-    choixJoueurTexteCoche: { color: c.surEncre },
     miniRond: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
     miniRondTexte: { ...Polices.texteDemi, fontSize: Tailles.pastille, color: c.surAvatar },
     boutonGauche: { alignSelf: 'flex-start' },
@@ -721,7 +737,8 @@ const creerStyles = (c: Palette) =>
     rondAvecNom: { width: 64, alignItems: 'center', gap: 4 },
     nomRond: { ...Polices.texteDemi, fontSize: Tailles.pastille, color: c.encre },
     anneauPote: { padding: 3, borderRadius: Rayons.pilule, borderWidth: 2.5, borderColor: 'transparent' },
-    anneauDispo: { borderColor: c.rouge },
+    anneauDispo: { borderColor: c.creerFin },
+    halo: { position: 'absolute', top: -5, left: -5, right: -5, bottom: -5, borderRadius: Rayons.pilule, borderWidth: 3, borderColor: c.creerFin },
     rondPote: {
       width: 52,
       height: 52,

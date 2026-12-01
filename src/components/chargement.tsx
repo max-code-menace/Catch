@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -62,8 +63,49 @@ export function BalleRebond({ taille = 32, hauteur = 56 }: { taille?: number; ha
   );
 }
 
+const CheminAnime = Animated.createAnimatedComponent(Path);
+/** Longueur (un peu arrondie au-dessus) du trait de bombe ci-dessous */
+const LONGUEUR_TRAIT = 230;
+const BOUCLE_TRAIT = 1400;
+
 /**
- * Attente d'un écran : la balle qui rebondit, sans texte.
+ * Le trait de bombe orange qui se dessine puis s'efface, en boucle (direction street, 1er décembre).
+ * Avec « Réduire les animations », le trait reste dessiné.
+ */
+export function TraitDeBombe({ largeur = 140 }: { largeur?: number }) {
+  const c = useCouleurs();
+  const reduit = useReducedMotion();
+  const avancee = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduit) return;
+    avancee.set(withRepeat(withTiming(1, { duration: BOUCLE_TRAIT, easing: Easing.bezier(0.6, 0, 0.3, 1) }), -1, false));
+  }, [avancee, reduit]);
+
+  // De 0 à 0,55 le trait se dessine, puis il s'efface par le début
+  const props = useAnimatedProps(() => {
+    const p = avancee.get();
+    const decalage = reduit ? 0 : p < 0.55 ? LONGUEUR_TRAIT * (1 - p / 0.55) : -LONGUEUR_TRAIT * ((p - 0.55) / 0.45);
+    return { strokeDashoffset: decalage };
+  });
+
+  return (
+    <Svg width={largeur} height={(largeur * 60) / 140} viewBox="0 0 140 60">
+      <CheminAnime
+        d="M10 40 C30 5 50 5 55 30 S80 55 90 30 S115 5 130 25"
+        stroke={c.creerFin}
+        strokeWidth={12}
+        strokeLinecap="round"
+        fill="none"
+        strokeDasharray={[LONGUEUR_TRAIT, LONGUEUR_TRAIT]}
+        animatedProps={props}
+      />
+    </Svg>
+  );
+}
+
+/**
+ * Attente d'un écran : le trait de bombe, sans texte.
  * `carte` : posée sur une petite carte blanche (par-dessus la carte des sessions).
  */
 export function Chargement({ carte = false }: { carte?: boolean }) {
@@ -74,7 +116,7 @@ export function Chargement({ carte = false }: { carte?: boolean }) {
       accessibilityRole="progressbar"
       accessibilityLabel="Chargement"
       style={[styles.chargement, carte && styles.surCarte]}>
-      <BalleRebond />
+      <TraitDeBombe />
     </View>
   );
 }

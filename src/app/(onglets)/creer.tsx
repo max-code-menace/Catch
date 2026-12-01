@@ -29,6 +29,7 @@ import { Pictos, type Sport } from '@/donnees/pictos';
 import { CENTRE_ZONE } from '@/donnees/sessions';
 import { SPORTS, ficheSport } from '@/donnees/sports';
 import { prevenir } from '@/lib/alerte';
+import { pasDeReseau } from '@/lib/effets';
 import { useCompte } from '@/lib/compte';
 import { useEvenements } from '@/lib/evenements';
 import { heure, quand, quandCreation, texteDistance } from '@/lib/formats';
@@ -384,13 +385,12 @@ export default function Creer() {
     });
     setEnvoi(false);
     if (!resultat || resultat === 'limite') {
-      vibrer.erreur();
-      prevenir(
-        'Session pas publiée',
-        resultat === 'limite'
-          ? 'Tu as déjà créé 6 sessions ces dernières 24 heures. Réessaie demain.'
-          : 'Pas de réseau. Réessaie.',
-      );
+      if (resultat === 'limite') {
+        vibrer.erreur();
+        prevenir('Session pas publiée', 'Tu as déjà créé 6 sessions ces dernières 24 heures. Réessaie demain.');
+      } else {
+        pasDeReseau('Publiée', 'Ta session n’est pas partie. Réessaie.');
+      }
       return;
     }
     const { id } = resultat;

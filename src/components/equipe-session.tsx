@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { Keyframe } from 'react-native-reanimated';
 
 import { Bouton } from '@/components/bouton';
 import { IconeInviter } from '@/components/icones';
@@ -6,6 +7,13 @@ import { Polices, Rayons, Tailles } from '@/constants/theme';
 import type { Session } from '@/donnees/sessions';
 import { estEnDirect, placesLibres } from '@/lib/formats';
 import { useCouleurs, useStyles, type Palette } from '@/lib/theme';
+
+/** Tu annules ta participation : ton rond quitte l'équipe et tombe (direction street, 1er décembre) */
+const ToiQuiTombe = new Keyframe({
+  0: { opacity: 1, transform: [{ translateY: 0 }, { rotate: '0deg' }] },
+  30: { opacity: 1, transform: [{ translateY: -10 }, { rotate: '0deg' }] },
+  100: { opacity: 0, transform: [{ translateY: 120 }, { rotate: '35deg' }] },
+}).duration(700);
 
 /** Au-delà, la dernière case affiche « +N » : la grille reste sur 3 lignes. */
 const CASES_MAX = 15;
@@ -56,7 +64,7 @@ export function EquipeSession({
         accessible={!onEcrire}
         accessibilityLabel={onEcrire ? undefined : `${session.inscrits.join(', ')}. ${resume}.`}>
         {coupees.map((une, i) => {
-          if (une.type === 'libre') return <View key={i} style={[styles.rond, styles.libre]} />;
+          if (une.type === 'libre') return <View key={'libre' + i} style={[styles.rond, styles.libre]} />;
           const moi = une.nom === 'Toi';
           const rond = (presse: boolean) => (
             <View
@@ -74,12 +82,14 @@ export function EquipeSession({
             </View>
           );
           const id = une.id;
-          if (!onEcrire || moi || !id) return <View key={i}>{rond(false)}</View>;
+          // Clés stables : quand « Toi » disparaît, c'est bien ton rond qui tombe
+          if (moi) return <Animated.View key="toi" exiting={ToiQuiTombe}>{rond(false)}</Animated.View>;
+          if (!onEcrire || !id) return <View key={id ?? une.nom + i}>{rond(false)}</View>;
           // Dans la vue des sessions, seules les deux premières lettres du prénom sont connues
           const prenom = i === 0 ? session.organisateur : une.nom;
           return (
             <Pressable
-              key={i}
+              key={id}
               accessibilityRole="button"
               accessibilityLabel={`${prenom}. Lui écrire en privé`}
               onPress={() => onEcrire(id, prenom)}>

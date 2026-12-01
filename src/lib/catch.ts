@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { prevenir } from '@/lib/alerte';
 import { useCompte } from '@/lib/compte';
+import { pasDeReseau } from '@/lib/effets';
 import { useSessions, type ResultatCatch } from '@/lib/sessions';
 
 /** Dit pourquoi un Catch n'a pas pu se faire : un titre, une phrase, pas de reproche. */
@@ -13,7 +14,7 @@ export function expliquerEchec(resultat: Exclude<ResultatCatch, 'ok'>) {
   } else if (resultat === 'terminee') {
     prevenir('Session terminée', 'Cette session n’est plus disponible.');
   } else {
-    prevenir('Pas de réseau', 'Ton Catch n’est pas parti.');
+    pasDeReseau('Catch', 'Ton Catch n’est pas parti.');
   }
 }
 

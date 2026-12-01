@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BandeauCarte } from '@/components/bandeau-carte';
+import { IciPubliee } from '@/components/ici-publiee';
+import { Peinture } from '@/components/peinture';
 import { BarreHaut, type Vue } from '@/components/barre-haut';
 import { Bouton } from '@/components/bouton';
 import { CarteSessions } from '@/components/carte-sessions';
@@ -80,11 +82,15 @@ export default function Carte() {
   const { publiee } = useLocalSearchParams<{ publiee?: string }>();
   const [publieeVue, setPublieeVue] = useState<string | undefined>(undefined);
   const [enLigne, setEnLigne] = useState<{ cle: number; id: string } | null>(null);
+  // Direction street : la peinture « lancé ! » couvre la carte, puis la session apparaît avec « ici ! »
+  const [peintureFinie, setPeintureFinie] = useState(true);
+  const [ici, setIci] = useState(0);
   const sessionPubliee =
     publiee && publiee !== publieeVue ? toutesLesSessions.find((s) => s.id === publiee) : undefined;
   if (sessionPubliee) {
     setPublieeVue(sessionPubliee.id);
     setEnLigne({ cle: (enLigne?.cle ?? 0) + 1, id: sessionPubliee.id });
+    setPeintureFinie(false);
     setVue('carte');
     setCible({ ...sessionPubliee.position, cle: (cible?.cle ?? 0) + 1 });
   }
@@ -307,7 +313,8 @@ export default function Carte() {
           setPanneauFerme(false);
         }}
       />
-      {sessionEnLigne && enLigne && (
+      {ici > 0 && <IciPubliee key={ici} />}
+      {sessionEnLigne && enLigne && peintureFinie && (
         <BandeauCarte
           cle={enLigne.cle}
           titre="Session publiée"
@@ -370,6 +377,17 @@ export default function Carte() {
           onEnsemble={() => {
             vibrer.selection();
             router.navigate({ pathname: '/creer', params: { evenement: evenementChoisi.id } });
+          }}
+        />
+      )}
+      {!peintureFinie && enLigne && (
+        <Peinture
+          key={enLigne.cle}
+          mot="lancé !"
+          sortie="retire"
+          onFini={() => {
+            setPeintureFinie(true);
+            setIci((n) => n + 1);
           }}
         />
       )}
