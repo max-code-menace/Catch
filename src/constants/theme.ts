@@ -204,8 +204,12 @@ export const BarreNavigation = {
   margeCotes: 20,
   margeBas: 26,
   /** Bouton « Créer » rond, au milieu de la barre : son diamètre, et ce qui dépasse au-dessus */
-  hauteurCreer: 58,
-  saillieCreer: 16,
+  hauteurCreer: 54,
+  saillieCreer: 30,
+  /** Place du « + » dans la barre, et forme de l'encoche qui le loge */
+  emplacementCreer: 56,
+  encocheDemiLargeur: 52,
+  encocheProfondeur: 28,
 } as const;
 
 /** Place à réserver en bas d'un écran à onglets : la barre et ce que le bouton « Créer » dépasse. */

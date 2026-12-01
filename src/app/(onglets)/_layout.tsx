@@ -1,7 +1,7 @@
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { StyleSheet } from 'react-native';
 
-import { BoutonCreer, Onglet, useStyleBarre } from '@/components/barre-navigation';
+import { BoutonCreer, FondBarre, Onglet, useStyleBarre } from '@/components/barre-navigation';
 import { IconeCalendrier, IconeCarte, IconeMessages } from '@/components/icones';
 import { IconeProfilPhoto } from '@/components/rond-photo';
 import { useMessages } from '@/lib/messages';
@@ -15,6 +15,7 @@ export default function Onglets() {
   return (
     <Tabs style={styles.racine}>
       <TabSlot />
+      <FondBarre />
       {/* Ordre dans la barre : Carte · Mes sessions · « + » (Créer) · Messages · Profil */}
       <TabList style={styleBarre}>
         <TabTrigger name="index" href="/" asChild>

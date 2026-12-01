@@ -1,6 +1,7 @@
 import type { TabTriggerSlotProps } from "expo-router/ui";
-import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -88,6 +89,9 @@ export function Onglet({
       </View>
       <Text
         maxFontSizeMultiplier={1.3}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         style={[styles.titre, { color: couleur }]}
       >
         {titre}
@@ -135,13 +139,66 @@ export function BoutonCreer({
         style={[styles.creer, styleAnime]}
         {...props}
       >
-        <IconeCreer couleur={c.surCreer} taille={28} />
+        <IconeCreer couleur={c.surCreer} taille={26} />
       </PressableAnime>
     </View>
   );
 }
 
-/** Style de la pilule blanche flottante, à poser sur <TabList> dans src/app/_layout.tsx. */
+
+/** Chemin de la barre : une pilule avec une encoche arrondie au milieu, où se loge le bouton « + ». */
+function cheminBarre(largeur: number) {
+  const h = Mesures.hauteur;
+  const r = h / 2;
+  const cx = largeur / 2;
+  const demi = Mesures.encocheDemiLargeur;
+  const p = Mesures.encocheProfondeur;
+  const adouci = 26;
+  return [
+    `M ${r} 0`,
+    `H ${cx - demi}`,
+    `C ${cx - demi + adouci} 0, ${cx - 30} ${p}, ${cx} ${p}`,
+    `C ${cx + 30} ${p}, ${cx + demi - adouci} 0, ${cx + demi} 0`,
+    `H ${largeur - r}`,
+    `A ${r} ${r} 0 0 1 ${largeur} ${r}`,
+    `A ${r} ${r} 0 0 1 ${largeur - r} ${h}`,
+    `H ${r}`,
+    `A ${r} ${r} 0 0 1 0 ${r}`,
+    `A ${r} ${r} 0 0 1 ${r} 0`,
+    "Z",
+  ].join(" ");
+}
+
+/** Fond blanc de la barre (avec l'encoche), posé derrière la liste des onglets. */
+export function FondBarre() {
+  const c = useCouleurs();
+  const styles = useStyles(creerStyles);
+  const { bottom } = useSafeAreaInsets();
+  const [largeur, setLargeur] = useState(0);
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
+      style={[
+        styles.fondBarre,
+        { bottom: Math.max(bottom, Mesures.margeBas) },
+      ]}
+    >
+      {largeur > 0 && (
+        <Svg width={largeur} height={Mesures.hauteur}>
+          <Path
+            d={cheminBarre(largeur)}
+            fill={c.carte}
+            stroke={c.trait}
+            strokeWidth={1}
+          />
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+/** Style de la barre (transparente : son fond est dessiné par FondBarre), à poser sur <TabList> dans src/app/_layout.tsx. */
 export function useStyleBarre() {
   const styles = useStyles(creerStyles);
   const { bottom } = useSafeAreaInsets();
@@ -150,6 +207,23 @@ export function useStyleBarre() {
 
 const creerStyles = (c: Palette) =>
   StyleSheet.create({
+    fondBarre: {
+      position: "absolute",
+      left: Mesures.margeCotes,
+      right: Mesures.margeCotes,
+      height: Mesures.hauteur,
+      // L'ombre suit la forme dessinée (encoche comprise)
+      ...Platform.select<object>({
+        ios: {
+          shadowColor: c.encre,
+          shadowOpacity: 0.14,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+        },
+        web: { filter: `drop-shadow(0 6px 10px ${c.encre}24)` },
+        default: {},
+      }),
+    },
     barre: {
       position: "absolute",
       left: Mesures.margeCotes,
@@ -157,18 +231,13 @@ const creerStyles = (c: Palette) =>
       height: Mesures.hauteur,
       padding: 6,
       flexDirection: "row",
-      justifyContent: "space-between",
-      backgroundColor: c.carte,
-      borderRadius: Rayons.pilule,
-      borderWidth: 1,
-      borderColor: c.trait,
-      boxShadow: c.ombreFlottante,
+      alignItems: "stretch",
     },
     onglet: {
       // Chaque onglet part de la largeur de son texte (« Mes sessions » est plus long), puis le reste est partagé
-      flexGrow: 1,
-      flexBasis: "auto",
-      paddingHorizontal: 10,
+      // Quatre onglets de même largeur : le « + » tombe pile au milieu
+      flex: 1,
+      paddingHorizontal: 0,
       alignItems: "center",
       justifyContent: "center",
       gap: 2,
@@ -204,23 +273,22 @@ const creerStyles = (c: Palette) =>
       borderRadius: Rayons.pilule,
     },
     titre: { ...Polices.texteMoyen, fontSize: Tailles.micro },
-    // Place réservée dans la barre : le rond y est centré puis remonté
+    // Place réservée au milieu de la barre ; le rond dépasse vers le haut, dans l'encoche
     emplacementCreer: {
-      width: Mesures.hauteurCreer + 8,
-      alignItems: "center",
-      justifyContent: "center",
+      width: Mesures.emplacementCreer,
+      height: "100%",
     },
     creer: {
+      position: "absolute",
+      alignSelf: "center",
+      top: -(Mesures.saillieCreer + 6),
       width: Mesures.hauteurCreer,
       height: Mesures.hauteurCreer,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: Rayons.pilule,
-      marginTop: -Mesures.saillieCreer * 2,
       // Couleur unie, plus de dégradé (audit du 27 novembre)
       backgroundColor: c.creerFin,
-      borderWidth: 3,
-      borderColor: c.carte,
-      boxShadow: c.ombreFlottante,
+      boxShadow: c.ombrePetite,
     },
   });
