@@ -43,7 +43,17 @@ import { useHistorique } from '@/lib/historique';
 import { useMesSports } from '@/lib/mes-sports';
 import { usePhoto } from '@/lib/photo';
 import { repondre, usePotes, type Pote } from '@/lib/potes';
-import { accorder, dateCourte, initiale, separerTraces, sportsDuProfil, type Trace } from '@/lib/profil';
+import {
+  accorder,
+  dateAvecJour,
+  initiale,
+  modeleDepuisTrace,
+  separerTraces,
+  sportsDuProfil,
+  texteAvec,
+  type Trace,
+} from '@/lib/profil';
+import { lireArrivees } from '@/lib/messages';
 import { useCouleurs, useStyles, type Palette } from '@/lib/theme';
 
 /** Hauteur de la carte de joueur une fois repliée (rond de 36, marges comprises, sans la zone du haut de l'écran) */
@@ -449,77 +459,86 @@ function IconeChevronSecondaire() {
   return <IconeChevron couleur={c.texteSecondaire} taille={20} />;
 }
 
-/** Mes Catchs : les sessions jouées, en cartes photo qui défilent de côté */
-function BlocCatchs({ jouees, etat }: { jouees: Trace[]; etat: string }) {
+/** « Ton dernier Catch » : la dernière session jouée, avec qui, et de quoi la relancer d'un toucher */
+function BlocDernierCatch({ derniere, etat, moi }: { derniere: Trace | undefined; etat: string; moi: string }) {
   const styles = useStyles(creerStyles);
+  const c = useCouleurs();
+  const [prenoms, setPrenoms] = useState<string[]>([]);
+  const idDerniere = derniere?.id;
+
+  useEffect(() => {
+    if (!idDerniere) return;
+    let actif = true;
+    lireArrivees(idDerniere).then((lues) => {
+      if (actif) setPrenoms((lues ?? []).filter((a) => a.joueurId !== moi).map((a) => a.prenom));
+    });
+    return () => {
+      actif = false;
+    };
+  }, [idDerniere, moi]);
+
+  const modele = derniere ? modeleDepuisTrace(derniere) : null;
+  const avec = texteAvec(prenoms);
+
+  function relancer() {
+    if (!modele) return;
+    vibrer.selection();
+    router.navigate({ pathname: '/creer', params: { modele: JSON.stringify(modele) } });
+  }
+
   return (
     <View style={styles.bloc}>
-      <Text style={styles.titreBloc}>Mes Catchs{jouees.length ? ` · ${jouees.length}` : ''}</Text>
-      {jouees.length === 0 ? (
+      <Text style={styles.titreBloc}>Ton dernier Catch</Text>
+      {!derniere ? (
         etat === 'chargement' ? (
           <Chargement />
         ) : (
           <View style={styles.vide}>
             <Text style={styles.titreVide}>{etat === 'erreur' ? 'Pas de réseau' : 'Ton premier Catch t’attend'}</Text>
-            <Text style={styles.aideCentree}>
-              {etat === 'erreur' ? 'Tes Catchs s’afficheront dès que ça revient.' : 'Les sessions que tu joues s’afficheront ici.'}
-            </Text>
+            {etat === 'erreur' && <Text style={styles.aideCentree}>Ton dernier Catch s’affichera dès que ça revient.</Text>}
             {etat !== 'erreur' && <Bouton titre="Voir la carte" onPress={() => router.navigate('/')} />}
           </View>
         )
       ) : (
-        <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carrousel}>
-            {jouees.map((t) => (
-              <View key={t.id} style={styles.carteCatch} accessible accessibilityLabel={`${t.titre}, ${dateCourte(t.debut)}, ${t.lieu}`}>
-                <Image source={ImagesSports[t.sport]} style={styles.photoCatch} resizeMode="cover" />
-                <View style={styles.texteCatch}>
-                  <Text style={styles.ligneTitre} numberOfLines={1}>
-                    {t.titre}
-                  </Text>
-                  <Text style={styles.aide} numberOfLines={1}>
-                    {dateCourte(t.debut)}
-                    {t.organise ? ' · tu organisais' : ''}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        </>
-      )}
-    </View>
-  );
-}
-
-/** Mes sports : une pastille photo par sport, et « Ajouter » */
-function BlocSports({ sports }: { sports: Sport[] }) {
-  const styles = useStyles(creerStyles);
-  return (
-    <View style={styles.bloc}>
-      <Text style={styles.titreBloc}>Mes sports</Text>
-      <View style={styles.pastillesSports}>
-        {sports.map((s) => (
-          <Pressable
-            key={s}
-            accessibilityRole="button"
-            accessibilityHint="Modifier mes sports"
-            onPress={() => router.push('/mes-sports')}
-            style={({ pressed }) => [styles.pastilleSport, pressed && styles.presse]}>
-            <Image source={ImagesSports[s]} style={styles.rondSport} resizeMode="cover" />
-            <Text style={styles.pastilleSportTexte} maxFontSizeMultiplier={1.3}>
-              {ficheSport(s).nomTuile ?? ficheSport(s).nom}
+        <View style={styles.dernier} accessible accessibilityLabel={`${derniere.titre}, ${dateAvecJour(derniere.debut)}, ${derniere.lieu}${avec ? `, ${avec}` : ''}`}>
+          <View style={styles.photoDernier}>
+            <Image source={ImagesSports[derniere.sport]} style={styles.photoDernierImage} resizeMode="cover" />
+            <View style={styles.dateDernier}>
+              <Text style={styles.dateDernierTexte} maxFontSizeMultiplier={1.3}>
+                {dateAvecJour(derniere.debut)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.basDernier}>
+            <Text style={styles.titreDernier} numberOfLines={2}>
+              {derniere.titre} · {derniere.lieu}
             </Text>
-          </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/mes-sports')}
-          style={({ pressed }) => [styles.pastilleSport, styles.pastilleAjout, pressed && styles.presse]}>
-          <Text style={styles.pastilleAjoutTexte} maxFontSizeMultiplier={1.3}>
-            {sports.length ? '+ Ajouter' : '+ Choisir mes sports'}
-          </Text>
-        </Pressable>
-      </View>
+            {prenoms.length > 0 && (
+              <View style={styles.avecLigne}>
+                <View style={styles.avecRonds}>
+                  {prenoms.slice(0, 3).map((p, i) => (
+                    <View
+                      key={`${p}${i}`}
+                      style={[
+                        styles.avecRond,
+                        { backgroundColor: [c.avatar1, c.avatar2, c.avatar3, c.avatar4][i % 4] },
+                        i > 0 && styles.avecRondColle,
+                      ]}>
+                      <Text style={styles.avecRondTexte} maxFontSizeMultiplier={1}>
+                        {deuxLettres(p)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.aide} numberOfLines={1}>
+                  {avec}
+                </Text>
+              </View>
+            )}
+            {modele && <Bouton titre="Relancer cette session" onPress={relancer} style={styles.relancer} />}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -583,8 +602,7 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
         contentContainerStyle={[styles.contenu, { paddingTop: hauteurCarte + 16 }]}>
         <QuestionRejouer key={potes.question?.sessionId ?? 'aucune'} donnees={potes} />
         <BlocPotes donnees={potes} />
-        <BlocCatchs jouees={jouees} etat={etat} />
-        <BlocSports sports={sports} />
+        <BlocDernierCatch derniere={jouees[0]} etat={etat} moi={compte.id} />
       </Animated.ScrollView>
       <CarteJoueur
         compte={compte}
@@ -789,37 +807,43 @@ const creerStyles = (c: Palette) =>
     vignette: { width: 72, height: 72, backgroundColor: c.fondPhoto },
     quandPote: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.rougeTexte },
 
-    // Catchs
-    carrousel: { gap: 10, paddingRight: 4 },
-    carteCatch: {
-      width: 150,
-      borderRadius: 16,
+    // Ton dernier Catch
+    dernier: {
+      borderRadius: 18,
       overflow: 'hidden',
       backgroundColor: c.carte,
       borderWidth: 1,
       borderColor: c.trait,
+      boxShadow: c.ombrePetite,
     },
-    photoCatch: { width: '100%', height: 90, backgroundColor: c.fondPhoto },
-    texteCatch: { padding: 10, gap: 2 },
-
-    // Sports
-    pastillesSports: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    pastilleSport: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      minHeight: Espaces.cibleTactile,
-      paddingLeft: 4,
-      paddingRight: 14,
+    photoDernier: { height: 110, backgroundColor: c.fondPhoto },
+    photoDernierImage: { width: '100%', height: '100%' },
+    dateDernier: {
+      position: 'absolute',
+      left: 12,
+      top: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: Rayons.pilule,
-      borderWidth: 1,
-      borderColor: c.trait,
-      backgroundColor: c.carte,
+      backgroundColor: c.fond,
     },
-    rondSport: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.fondPhoto },
-    pastilleSportTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.encre },
-    pastilleAjout: { paddingLeft: 14, borderStyle: 'dashed' },
-    pastilleAjoutTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.texteSecondaire },
+    dateDernierTexte: { ...Polices.texteDemi, fontSize: Tailles.petit, color: c.encre },
+    basDernier: { padding: 14, gap: 12 },
+    titreDernier: { fontFamily: Polices.titre, fontSize: Tailles.texte, color: c.encre },
+    avecLigne: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    avecRonds: { flexDirection: 'row' },
+    avecRond: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: c.carte,
+    },
+    avecRondColle: { marginLeft: -8 },
+    avecRondTexte: { ...Polices.texteDemi, fontSize: Tailles.pastille, color: c.surAvatar },
+    relancer: { alignSelf: 'flex-start' },
 
     // Sans compte
     invite: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },
