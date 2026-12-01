@@ -15,11 +15,7 @@ export default function Onglets() {
   return (
     <Tabs style={styles.racine}>
       <TabSlot />
-      {/* « Créer » : gros bouton au-dessus de la barre (caché sur l'écran Créer) */}
-      <TabTrigger name="creer" asChild>
-        <BoutonCreer />
-      </TabTrigger>
-      {/* Ordre des onglets : Carte · Mes sessions · Messages · Profil */}
+      {/* Ordre dans la barre : Carte · Mes sessions · « + » (Créer) · Messages · Profil */}
       <TabList style={styleBarre}>
         <TabTrigger name="index" href="/" asChild>
           <Onglet titre="Carte" Icone={IconeCarte} />
@@ -27,14 +23,15 @@ export default function Onglets() {
         <TabTrigger name="mes-sessions" href="/mes-sessions" asChild>
           <Onglet titre="Mes sessions" Icone={IconeCalendrier} />
         </TabTrigger>
+        <TabTrigger name="creer" href="/creer" asChild>
+          <BoutonCreer />
+        </TabTrigger>
         <TabTrigger name="messages" href="/messages" asChild>
           <Onglet titre="Messages" Icone={IconeMessages} pastille={nonLus} />
         </TabTrigger>
         <TabTrigger name="profil" href="/profil" asChild>
           <Onglet titre="Profil" Icone={IconeProfilPhoto} />
         </TabTrigger>
-        {/* L'écran Créer reste un onglet, sans place dans la barre */}
-        <TabTrigger name="creer" href="/creer" style={styles.cache} />
       </TabList>
     </Tabs>
   );
@@ -43,5 +40,4 @@ export default function Onglets() {
 const creerStyles = (c: Palette) =>
   StyleSheet.create({
     racine: { flex: 1, backgroundColor: c.fond },
-    cache: { display: 'none' },
   });

@@ -203,10 +203,10 @@ export const BarreNavigation = {
   hauteur: 64,
   margeCotes: 20,
   margeBas: 26,
-  /** Bouton « Créer » posé au-dessus de la barre, et l'espace entre les deux */
-  hauteurCreer: 52,
-  ecartCreer: 10,
+  /** Bouton « Créer » rond, au milieu de la barre : son diamètre, et ce qui dépasse au-dessus */
+  hauteurCreer: 58,
+  saillieCreer: 16,
 } as const;
 
-/** Place à réserver en bas d'un écran à onglets : la barre et le bouton « Créer » au-dessus. */
-export const RESERVE_BAS = BarreNavigation.hauteur + BarreNavigation.hauteurCreer + BarreNavigation.ecartCreer;
+/** Place à réserver en bas d'un écran à onglets : la barre et ce que le bouton « Créer » dépasse. */
+export const RESERVE_BAS = BarreNavigation.hauteur + BarreNavigation.saillieCreer;

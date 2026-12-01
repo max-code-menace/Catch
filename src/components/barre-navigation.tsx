@@ -1,4 +1,3 @@
-import { usePathname } from "expo-router";
 import type { TabTriggerSlotProps } from "expo-router/ui";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -102,8 +101,8 @@ type BoutonCreerProps = Omit<TabTriggerSlotProps, "ref"> & {
 };
 
 /**
- * Bouton « + Créer » rouge orangé, compact et centré au-dessus de la barre flottante.
- * Caché sur l'écran Créer lui-même (son bouton « Publier » prend la place) et sur Messages.
+ * Bouton « + » rond, au milieu de la barre (entre Mes sessions et Messages) :
+ * il dépasse un peu vers le haut pour montrer que c'est l'action principale.
  */
 export function BoutonCreer({
   isFocused,
@@ -114,37 +113,19 @@ export function BoutonCreer({
 }: BoutonCreerProps) {
   const c = useCouleurs();
   const styles = useStyles(creerStyles);
-  const { bottom } = useSafeAreaInsets();
   const echelle = useSharedValue(1);
   const styleAnime = useAnimatedStyle(() => ({
     transform: [{ scale: echelle.get() }],
   }));
 
-  // Visible seulement sur Carte, Mes sessions et Profil (pas sur Messages ni sur Créer)
-  // (Le contexte des onglets n'est pas fourni ici : il restait vide et cachait le bouton partout. On lit le chemin.)
-  const chemin = usePathname();
-  const surUnOngletAutorise = ["/", "/index", "/mes-sessions", "/profil"].includes(chemin);
-  if (isFocused || !surUnOngletAutorise) return null;
-
   return (
-    // Bande pleine largeur qui laisse passer les touchers : seul le bouton au milieu les prend
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.bandeCreer,
-        {
-          bottom:
-            Math.max(bottom, Mesures.margeBas) +
-            Mesures.hauteur +
-            Mesures.ecartCreer,
-        },
-      ]}
-    >
+    <View style={styles.emplacementCreer} pointerEvents="box-none">
       <PressableAnime
         accessibilityRole="button"
         accessibilityLabel="Créer une session"
+        accessibilityState={{ selected: !!isFocused }}
         onPressIn={(e) => {
-          echelle.set(withSpring(0.96, Ressorts.snappy));
+          echelle.set(withSpring(0.94, Ressorts.snappy));
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
@@ -154,10 +135,7 @@ export function BoutonCreer({
         style={[styles.creer, styleAnime]}
         {...props}
       >
-        <IconeCreer couleur={c.surCreer} taille={22} />
-        <Text maxFontSizeMultiplier={1.3} style={styles.creerTexte}>
-          Créer
-        </Text>
+        <IconeCreer couleur={c.surCreer} taille={28} />
       </PressableAnime>
     </View>
   );
@@ -226,28 +204,23 @@ const creerStyles = (c: Palette) =>
       borderRadius: Rayons.pilule,
     },
     titre: { ...Polices.texteMoyen, fontSize: Tailles.micro },
-    bandeCreer: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      alignItems: "center",
-    },
-    creer: {
-      height: Mesures.hauteurCreer,
-      paddingLeft: 22,
-      paddingRight: 26,
-      flexDirection: "row",
+    // Place réservée dans la barre : le rond y est centré puis remonté
+    emplacementCreer: {
+      width: Mesures.hauteurCreer + 8,
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
+    },
+    creer: {
+      width: Mesures.hauteurCreer,
+      height: Mesures.hauteurCreer,
+      alignItems: "center",
+      justifyContent: "center",
       borderRadius: Rayons.pilule,
+      marginTop: -Mesures.saillieCreer * 2,
       // Couleur unie, plus de dégradé (audit du 27 novembre)
       backgroundColor: c.creerFin,
+      borderWidth: 3,
+      borderColor: c.carte,
       boxShadow: c.ombreFlottante,
-    },
-    creerTexte: {
-      ...Polices.texteDemi,
-      fontSize: Tailles.accent,
-      color: c.surCreer,
     },
   });
