@@ -22,7 +22,7 @@ export default function Onglets() {
           <Onglet titre="Carte" Icone={IconeCarte} />
         </TabTrigger>
         <TabTrigger name="mes-sessions" href="/mes-sessions" asChild>
-          <Onglet titre="Mes sessions" Icone={IconeCalendrier} />
+          <Onglet titre="Sessions" Icone={IconeCalendrier} />
         </TabTrigger>
         <TabTrigger name="creer" href="/creer" asChild>
           <BoutonCreer />
