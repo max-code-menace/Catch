@@ -169,3 +169,10 @@ const JOURS_LONGS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendred
 export function dateAvecJour(date: Date) {
   return `${JOURS_LONGS[date.getDay()]} ${dateCourte(date)}`;
 }
+
+/** Sous le prénom d'un autre joueur : « Pote depuis le 3 nov. » ou « Vous avez joué 2 fois ensemble » */
+export function phraseRelation(relation: 'pote' | 'croise', depuis: Date | null, ensemble: number) {
+  if (relation === 'pote') return depuis ? `Pote depuis le ${dateCourte(depuis)}` : 'Pote';
+  if (ensemble === 0) return 'Vous êtes dans la même session';
+  return ensemble === 1 ? 'Vous avez joué une fois ensemble' : `Vous avez joué ${ensemble} fois ensemble`;
+}

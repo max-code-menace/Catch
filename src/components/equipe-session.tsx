@@ -21,7 +21,7 @@ export function EquipeSession({
 }: {
   session: Session;
   onInviter?: () => void;
-  /** Toucher un joueur (pas soi-même) lui écrit en privé. Sans cette fonction, les ronds ne réagissent pas. */
+  /** Toucher un joueur (pas soi-même) ouvre son profil. Sans cette fonction, les ronds ne réagissent pas. */
   onEcrire?: (id: string, prenom: string) => void;
 }) {
   const c = useCouleurs();
@@ -81,7 +81,7 @@ export function EquipeSession({
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={`${prenom}. Lui écrire en privé`}
+              accessibilityLabel={`${prenom}. Voir son profil`}
               onPress={() => onEcrire(id, prenom)}>
               {({ pressed }) => rond(pressed)}
             </Pressable>
@@ -95,7 +95,7 @@ export function EquipeSession({
           </View>
         )}
       </View>
-      {onEcrire && nombre > 1 && <Text style={styles.astuce}>Touche un joueur pour lui écrire en privé</Text>}
+      {onEcrire && nombre > 1 && <Text style={styles.astuce}>Touche un joueur pour voir son profil</Text>}
 
       <View style={styles.pied}>
         <Text style={[styles.resume, libres === 0 && { color: c.texteSecondaire }]}>{resume}</Text>

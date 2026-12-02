@@ -115,3 +115,12 @@ test('modeleDepuisTrace : reprend lieu, heure, joueurs et la durée permise la p
   assert.equal(modeleDepuisTrace({ ...base, fin: new Date(debut.getTime() + 400 * 60_000) }).duree, 180);
   assert.equal(modeleDepuisTrace({ ...base, position: undefined }), null);
 });
+
+test('phraseRelation : pote, croisé, même session', async () => {
+  const { phraseRelation } = await import('../src/lib/profil.ts');
+  assert.equal(phraseRelation('pote', new Date(2026, 10, 3), 4), 'Pote depuis le 3 nov.');
+  assert.equal(phraseRelation('pote', null, 0), 'Pote');
+  assert.equal(phraseRelation('croise', null, 2), 'Vous avez joué 2 fois ensemble');
+  assert.equal(phraseRelation('croise', null, 1), 'Vous avez joué une fois ensemble');
+  assert.equal(phraseRelation('croise', null, 0), 'Vous êtes dans la même session');
+});

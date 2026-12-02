@@ -36,11 +36,11 @@ import { NOM_ZONE } from '@/donnees/sessions';
 import { ficheSport } from '@/donnees/sports';
 import { choisir, prevenir } from '@/lib/alerte';
 import { useCompte, type Compte } from '@/lib/compte';
-import { ecrireA } from '@/lib/ecrire-prive';
 import { quand } from '@/lib/formats';
 import { vibrer } from '@/lib/haptics';
 import { useHistorique } from '@/lib/historique';
 import { useMesSports } from '@/lib/mes-sports';
+import { optionsJoueur, ouvrirJoueur } from '@/lib/options-joueur';
 import { usePhoto } from '@/lib/photo';
 import { repondre, usePotes, type Pote } from '@/lib/potes';
 import {
@@ -411,11 +411,11 @@ function BlocPotes({ donnees }: { donnees: ReturnType<typeof usePotes> }) {
           <Pressable
             key={p.id}
             accessibilityRole="button"
-            accessibilityLabel={`${p.prenom}${p.dispo ? ', dispo ce soir' : ''}. Lui écrire`}
+            accessibilityLabel={`${p.prenom}${p.dispo ? ', dispo ce soir' : ''}. Voir son profil`}
             accessibilityHint="Appui long pour signaler"
             accessibilityActions={[{ name: 'longpress', label: 'Plus d’options' }]}
             onAccessibilityAction={() => optionsPote(p)}
-            onPress={() => ecrireA({ autreId: p.id, prenom: p.prenom, connecte: true })}
+            onPress={() => ouvrirJoueur(p.id, p.prenom)}
             onLongPress={() => optionsPote(p)}
             style={styles.rondAvecNom}>
             <RondPote prenom={p.prenom} index={i} dispo={p.dispo} photo={p.photo} />
@@ -543,28 +543,132 @@ function BlocDernierCatch({ derniere, etat, moi }: { derniere: Trace | undefined
   );
 }
 
+/** Les trois pages du profil : ce qui se passe, les potes, le journal */
+type Onglet = 'ce-soir' | 'potes' | 'journal';
+const ONGLETS: { cle: Onglet; titre: string }[] = [
+  { cle: 'ce-soir', titre: 'Ce soir' },
+  { cle: 'potes', titre: 'Potes' },
+  { cle: 'journal', titre: 'Journal' },
+];
+
+function SelecteurOnglets({ onglet, onChoix }: { onglet: Onglet; onChoix: (o: Onglet) => void }) {
+  const styles = useStyles(creerStyles);
+  return (
+    <View style={styles.onglets} accessibilityRole="tablist">
+      {ONGLETS.map((o) => {
+        const actif = o.cle === onglet;
+        return (
+          <Pressable
+            key={o.cle}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: actif }}
+            onPress={() => {
+              if (actif) return;
+              vibrer.selection();
+              onChoix(o.cle);
+            }}
+            style={[styles.onglet, actif && styles.ongletActif]}>
+            <Text style={[styles.ongletTexte, actif && styles.ongletTexteActif]} maxFontSizeMultiplier={1.3}>
+              {o.titre}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** « Ce soir » : ta prochaine session, et les potes qui sont dispo */
+function BlocCeSoir({ prochaine, donnees }: { prochaine: Trace | undefined; donnees: ReturnType<typeof usePotes> }) {
+  const styles = useStyles(creerStyles);
+  const c = useCouleurs();
+  const dispos = donnees.potes.filter((p) => p.dispo);
+  const [maintenant] = useState(() => Date.now());
+  const direct = !!prochaine && prochaine.debut.getTime() <= maintenant;
+  return (
+    <>
+      <View style={styles.bloc}>
+        <Text style={styles.titreBloc}>Ta prochaine session</Text>
+        {!prochaine ? (
+          <View style={styles.vide}>
+            <Text style={styles.titreVide}>Rien de prévu</Text>
+            <Bouton titre="Voir la carte" onPress={() => router.navigate('/')} />
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/session/[id]', params: { id: prochaine.id } })}
+            style={({ pressed }) => [styles.ligneSession, pressed && styles.presse]}>
+            <Image source={ImagesSports[prochaine.sport]} style={styles.vignette} resizeMode="cover" />
+            <View style={styles.flex}>
+              <Text style={[styles.quandPote, direct && { color: c.rouge }]} numberOfLines={1}>
+                {direct ? 'En direct' : quand(prochaine.debut)}
+              </Text>
+              <Text style={styles.ligneTitre} numberOfLines={1}>
+                {prochaine.titre} · {prochaine.lieu}
+              </Text>
+              {prochaine.organise && <Text style={styles.aide}>Tu organises</Text>}
+            </View>
+            <IconeChevronSecondaire />
+          </Pressable>
+        )}
+      </View>
+      {dispos.length > 0 && (
+        <View style={styles.bloc}>
+          <Text style={styles.titreBloc}>Dispos ce soir</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ronds}>
+            {dispos.map((p) => (
+              <Pressable
+                key={p.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${p.prenom}, dispo ce soir. Voir son profil`}
+                onPress={() => ouvrirJoueur(p.id, p.prenom)}
+                style={styles.rondAvecNom}>
+                <RondPote prenom={p.prenom} index={donnees.potes.indexOf(p)} dispo photo={p.photo} />
+                <Text style={styles.nomRond} numberOfLines={1}>
+                  {p.prenom}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+    </>
+  );
+}
+
+/** « Journal » : les sessions jouées, la dernière avec de quoi la relancer */
+function BlocJournal({ jouees, etat, moi }: { jouees: Trace[]; etat: string; moi: string }) {
+  const styles = useStyles(creerStyles);
+  const autres = jouees.slice(1, 9);
+  return (
+    <>
+      <BlocDernierCatch derniere={jouees[0]} etat={etat} moi={moi} />
+      {autres.length > 0 && (
+        <View style={styles.bloc}>
+          <Text style={styles.titreBloc}>Avant</Text>
+          {autres.map((t) => (
+            <View key={t.id} style={styles.ligneSession} accessible accessibilityLabel={`${t.titre}, ${dateAvecJour(t.debut)}, ${t.lieu}`}>
+              <Image source={ImagesSports[t.sport]} style={styles.vignette} resizeMode="cover" />
+              <View style={styles.flex}>
+                <Text style={styles.ligneTitre} numberOfLines={1}>
+                  {t.titre}
+                </Text>
+                <Text style={styles.aide} numberOfLines={1}>
+                  {dateAvecJour(t.debut)} · {t.lieu}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
+
 /** Appui long sur un pote : lui écrire, signaler sa photo, le signaler */
 function optionsPote(p: Pote) {
-  vibrer.selection();
-  const signalerCible = (cible: 'photo' | 'joueur') =>
-    router.push({
-      pathname: '/signaler',
-      params: {
-        cible,
-        id: p.id,
-        nom: cible === 'photo' ? `La photo de profil de ${p.prenom}` : p.prenom,
-        auteur: p.id,
-        prenom: p.prenom,
-      },
-    });
-  choisir({
-    titre: p.prenom,
-    options: [
-      { texte: `Écrire à ${p.prenom}`, onPress: () => ecrireA({ autreId: p.id, prenom: p.prenom, connecte: true }) },
-      ...(p.photo ? [{ texte: 'Signaler sa photo', destructif: true, onPress: () => signalerCible('photo') }] : []),
-      { texte: `Signaler ${p.prenom}`, destructif: !p.photo, onPress: () => signalerCible('joueur') },
-    ],
-  });
+  optionsJoueur(p);
 }
 
 function ProfilConnecte({ compte }: { compte: Compte }) {
@@ -576,7 +680,8 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
   const { traces, etat } = useHistorique();
   const potes = usePotes();
   const { sports: mesSports } = useMesSports();
-  const { jouees } = separerTraces(traces);
+  const { jouees, aVenir } = separerTraces(traces);
+  const [onglet, setOnglet] = useState<Onglet>('ce-soir');
   const sports = sportsDuProfil(traces, mesSports);
 
   // La carte rétrécit exactement de ce qu'on fait défiler : le contenu reste collé dessous
@@ -600,9 +705,15 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.contenu, { paddingTop: hauteurCarte + 16 }]}>
-        <QuestionRejouer key={potes.question?.sessionId ?? 'aucune'} donnees={potes} />
-        <BlocPotes donnees={potes} />
-        <BlocDernierCatch derniere={jouees[0]} etat={etat} moi={compte.id} />
+        <SelecteurOnglets onglet={onglet} onChoix={setOnglet} />
+        {onglet === 'ce-soir' && (
+          <>
+            <QuestionRejouer key={potes.question?.sessionId ?? 'aucune'} donnees={potes} />
+            <BlocCeSoir prochaine={aVenir[0]} donnees={potes} />
+          </>
+        )}
+        {onglet === 'potes' && <BlocPotes donnees={potes} />}
+        {onglet === 'journal' && <BlocJournal jouees={jouees} etat={etat} moi={compte.id} />}
       </Animated.ScrollView>
       <CarteJoueur
         compte={compte}
@@ -731,6 +842,13 @@ const creerStyles = (c: Palette) =>
     bouleGlissiereActive: { transform: [{ translateX: 18 }] },
     dispoMini: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Rayons.pilule, backgroundColor: c.surCreer },
     dispoMiniTexte: { ...Polices.texteDemi, fontSize: Tailles.pastille, color: c.creerFin },
+
+    // Les trois pages
+    onglets: { flexDirection: 'row', padding: 3, gap: 3, borderRadius: 14, backgroundColor: c.beige },
+    onglet: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+    ongletActif: { backgroundColor: c.carte, boxShadow: c.ombrePetite },
+    ongletTexte: { ...Polices.texteDemi, fontSize: Tailles.petit, color: c.texteSecondaire },
+    ongletTexteActif: { color: c.encre },
 
     // Les blocs
     bloc: { gap: 10 },

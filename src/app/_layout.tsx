@@ -47,6 +47,7 @@ function Navigation() {
             <Stack.Screen name="notifications" />
             <Stack.Screen name="messages/[id]" />
             <Stack.Screen name="prive/[id]" />
+            <Stack.Screen name="joueur/[id]" />
             <Stack.Screen name="signaler" options={{ presentation: 'modal' }} />
             <Stack.Screen name="bloques" />
             <Stack.Screen name="supprimer-compte" />

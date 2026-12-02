@@ -41,6 +41,7 @@ import { choisir } from '@/lib/alerte';
 import { useCatch } from '@/lib/catch';
 import { useCompte } from '@/lib/compte';
 import { ecrireA } from '@/lib/ecrire-prive';
+import { ouvrirJoueur } from '@/lib/options-joueur';
 import { useEvenements } from '@/lib/evenements';
 import { inviter } from '@/lib/invitation';
 import { ajouterAuCalendrier, calendrierDisponible } from '@/lib/calendrier';
@@ -364,12 +365,8 @@ export default function DetailSession() {
           <EquipeSession
             session={session}
             onInviter={invitation ? undefined : () => inviter(session)}
-            // Inscrit : toucher un joueur lui écrit en privé
-            onEcrire={
-              catchee && compte && !invitation
-                ? (autreId, prenom) => ecrireA({ autreId, prenom, sessionId: session.id, connecte: true })
-                : undefined
-            }
+            // Inscrit : toucher un joueur ouvre son profil (on peut lui écrire de là)
+            onEcrire={catchee && compte && !invitation ? (autreId, prenom) => ouvrirJoueur(autreId, prenom) : undefined}
           />
 
           {/* On ne se signale pas soi-même */}
