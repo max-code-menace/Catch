@@ -5,9 +5,12 @@ import { test } from 'node:test';
 import {
   accorder,
   dateCourte,
+  dateAvecJour,
   initiale,
+  modeleDepuisTrace,
   separerTraces,
   statsProfil,
+  texteAvec,
   texteMembreDepuis,
 } from '../src/lib/profil.ts';
 
@@ -82,4 +85,33 @@ test('la semaine : j’organise l’emporte, les sessions finies n’y sont pas'
 
 test('sports du profil : joués d’abord, puis choisis', () => {
   assert.deepEqual(sportsDuProfil([{ sport: 'padel' }, { sport: 'foot' }, { sport: 'foot' }], ['tennis', 'foot']), ['foot', 'padel', 'tennis']);
+});
+
+test('texteAvec : un, deux, trois prénoms ou plus', () => {
+  assert.equal(texteAvec([]), '');
+  assert.equal(texteAvec([' ']), '');
+  assert.equal(texteAvec(['Lucas']), 'avec Lucas');
+  assert.equal(texteAvec(['Lucas', 'Sarah']), 'avec Lucas et Sarah');
+  assert.equal(texteAvec(['Lucas', 'Sarah', 'Karim']), 'avec Lucas, Sarah et Karim');
+  assert.equal(texteAvec(['Lucas', 'Sarah', 'Karim', 'Nina', 'Tom']), 'avec Lucas, Sarah et 3 autres');
+});
+
+test('dateAvecJour : « Samedi 28 nov. »', () => {
+  assert.equal(dateAvecJour(new Date(2026, 10, 28, 19, 0)), 'Samedi 28 nov.');
+});
+
+test('modeleDepuisTrace : reprend lieu, heure, joueurs et la durée permise la plus proche', () => {
+  const debut = new Date(2026, 10, 28, 19, 15);
+  const base = {
+    id: 'a', sport: 'foot', titre: 'Foot à 10', lieu: 'Parc Josaphat', debut,
+    fin: new Date(debut.getTime() + 100 * 60_000), organise: false,
+    commune: 'Schaerbeek', position: { latitude: 50.86, longitude: 4.38 }, joueurs: 10, debutants: false,
+  };
+  assert.deepEqual(modeleDepuisTrace(base), {
+    sport: 'foot', joueurs: 10, duree: 90, debutants: false,
+    lieu: { position: { latitude: 50.86, longitude: 4.38 }, nom: 'Parc Josaphat', commune: 'Schaerbeek' },
+    heure: { heures: 19, minutes: 15 },
+  });
+  assert.equal(modeleDepuisTrace({ ...base, fin: new Date(debut.getTime() + 400 * 60_000) }).duree, 180);
+  assert.equal(modeleDepuisTrace({ ...base, position: undefined }), null);
 });

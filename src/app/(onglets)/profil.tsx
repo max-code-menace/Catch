@@ -14,10 +14,18 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouton } from '@/components/bouton';
@@ -41,11 +49,21 @@ import { useHistorique } from '@/lib/historique';
 import { useMesSports } from '@/lib/mes-sports';
 import { usePhoto } from '@/lib/photo';
 import { repondre, usePotes, type Pote } from '@/lib/potes';
-import { accorder, dateCourte, initiale, separerTraces, sportsDuProfil, type Trace } from '@/lib/profil';
+import {
+  accorder,
+  dateAvecJour,
+  initiale,
+  modeleDepuisTrace,
+  separerTraces,
+  sportsDuProfil,
+  texteAvec,
+  type Trace,
+} from '@/lib/profil';
+import { lireArrivees } from '@/lib/messages';
 import { useCouleurs, useStyles, type Palette } from '@/lib/theme';
 
-/** Au-delà de ce défilement, la carte de joueur se replie */
-const SEUIL_REPLI = 60;
+/** Hauteur de la carte de joueur une fois repliée (rond de 36, marges comprises, sans la zone du haut de l'écran) */
+const HAUTEUR_REPLIEE = 54;
 
 function inviterDesAmis() {
   const texte = 'Viens faire du sport avec moi sur Catch :';
@@ -76,28 +94,31 @@ function BoutonMenu() {
   );
 }
 
-/** Son rond : sa photo, sinon l'initiale sur un carré arrondi légèrement penché */
-function MonRond({ prenom, petit = false }: { prenom: string | null; petit?: boolean }) {
+/** Son rond : sa photo, sinon l'initiale. Remplit son conteneur ; la lettre rétrécit avec le défilement. */
+function MonRond({ prenom, progres }: { prenom: string | null; progres?: SharedValue<number> }) {
   const styles = useStyles(creerStyles);
   const { photo } = usePhoto();
+  const styleLettre = useAnimatedStyle(() => ({
+    fontSize: interpolate(progres?.get() ?? 0, [0, 1], [Tailles.titreEcran, Tailles.accent]),
+  }));
   return (
     <View
-      style={[styles.monRond, petit && styles.monRondPetit, photo && styles.monRondPhoto]}
+      style={[styles.monRond, photo && styles.monRondPhoto]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       {photo ? (
         <Image source={{ uri: photo }} style={styles.photo} accessibilityIgnoresInvertColors />
       ) : (
-        <Text style={[styles.monRondLettre, petit && styles.monRondLettrePetite]} maxFontSizeMultiplier={1}>
+        <Animated.Text style={[styles.monRondLettre, styleLettre]} maxFontSizeMultiplier={1}>
           {initiale(prenom) || '?'}
-        </Text>
+        </Animated.Text>
       )}
     </View>
   );
 }
 
 /** Le grand rond de l'en-tête : le toucher pour mettre, changer ou retirer sa photo */
-function RondAvecPhoto({ prenom }: { prenom: string | null }) {
+function RondAvecPhoto({ prenom, progres }: { prenom: string | null; progres: SharedValue<number> }) {
   const styles = useStyles(creerStyles);
   const c = useCouleurs();
   const { photo, envoi, choisir: choisirPhoto, retirer } = usePhoto();
@@ -134,6 +155,8 @@ function RondAvecPhoto({ prenom }: { prenom: string | null }) {
     });
   }
 
+  const styleBadge = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, progres.get() * 2) }));
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -141,11 +164,11 @@ function RondAvecPhoto({ prenom }: { prenom: string | null }) {
       onPress={ouvrir}
       disabled={envoi}
       style={({ pressed }) => [styles.rondAvecPhoto, (pressed || envoi) && styles.presse]}>
-      <MonRond prenom={prenom} />
+      <MonRond prenom={prenom} progres={progres} />
       {!photo && (
-        <View style={styles.badgePhoto}>
+        <Animated.View style={[styles.badgePhoto, styleBadge]}>
           <IconePhoto couleur={c.surEncre} taille={13} />
-        </View>
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -193,59 +216,94 @@ function phraseSports(sports: Sport[]) {
   return `Joue ${liste}${sports.length > 3 ? '…' : ''}`;
 }
 
+/** Partie de la carte qui se referme en douceur : sa hauteur et sa transparence suivent le défilement */
+function Repliable({ progres, children }: { progres: SharedValue<number>; children: React.ReactNode }) {
+  const naturelle = useSharedValue(-1);
+  const style = useAnimatedStyle(() => {
+    const h = naturelle.get();
+    if (h < 0) return {};
+    const p = progres.get();
+    return { height: h * (1 - p), opacity: Math.max(0, 1 - p * 2.2), overflow: 'hidden' as const };
+  });
+  return (
+    <Animated.View style={style}>
+      <View onLayout={(e) => naturelle.set(e.nativeEvent.layout.height)}>{children}</View>
+    </Animated.View>
+  );
+}
+
 /**
  * La carte de joueur (finition 3 choisie par Maxime le 26 novembre) : orange comme l'en-tête d'une session,
  * son rond, son prénom, les sports qu'il joue et l'interrupteur « Dispo ce soir ? ». Elle reste en haut et
- * se replie en une ligne quand on fait défiler.
+ * se replie en une ligne, au rythme du doigt : `progres` va de 0 (ouverte) à 1 (repliée).
  */
 function CarteJoueur({
   compte,
   sports,
   dispo,
   onDispo,
-  replie,
+  progres,
   onMesure,
 }: {
   compte: Compte;
   sports: Sport[];
   dispo: boolean;
   onDispo: () => void;
-  replie: boolean;
+  progres: SharedValue<number>;
   onMesure: (hauteur: number) => void;
 }) {
   const styles = useStyles(creerStyles);
   const c = useCouleurs();
   const { top } = useSafeAreaInsets();
+  const styleCarte = useAnimatedStyle(() => ({
+    paddingTop: top + interpolate(progres.get(), [0, 1], [14, 8]),
+    paddingBottom: interpolate(progres.get(), [0, 1], [16, 10]),
+  }));
+  const styleRond = useAnimatedStyle(() => {
+    const t = interpolate(progres.get(), [0, 1], [58, 36]);
+    return { width: t, height: t };
+  });
+  const stylePrenom = useAnimatedStyle(() => ({
+    fontSize: interpolate(progres.get(), [0, 1], [Tailles.titreSession, Tailles.accent]),
+  }));
+  const styleDispoMini = useAnimatedStyle(() => ({
+    opacity: Math.max(0, progres.get() * 3 - 2),
+    maxWidth: 150 * progres.get(),
+    paddingHorizontal: 10 * progres.get(),
+  }));
   return (
-    <View
-      style={[styles.carteJoueur, { paddingTop: top + (replie ? 8 : 14) }, replie && styles.carteJoueurRepliee]}
-      onLayout={(e) => !replie && onMesure(e.nativeEvent.layout.height)}>
+    <Animated.View
+      style={[styles.carteJoueur, styleCarte]}
+      // On ne retient la hauteur que carte ouverte : c'est elle qui réserve la place en haut de la page
+      onLayout={(e) => progres.get() < 0.01 && onMesure(e.nativeEvent.layout.height)}>
       <View style={styles.identite}>
-        {replie ? <MonRond prenom={compte.prenom} petit /> : <RondAvecPhoto prenom={compte.prenom} />}
+        <Animated.View style={styleRond}>
+          <RondAvecPhoto prenom={compte.prenom} progres={progres} />
+        </Animated.View>
         <View style={styles.identiteTextes}>
-          <Text accessibilityRole="header" style={[styles.prenom, replie && styles.prenomReplie]} numberOfLines={1}>
+          <Animated.Text accessibilityRole="header" style={[styles.prenom, stylePrenom]} numberOfLines={1}>
             {compte.prenom ?? 'Profil'}
-          </Text>
-          {!replie && (
+          </Animated.Text>
+          <Repliable progres={progres}>
             <View style={styles.verifie}>
               {compte.verifiePar && <IconeVerifie couleur={c.surCreer} taille={15} />}
               <Text style={styles.verifieTexte} numberOfLines={1}>
                 {compte.verifiePar ? `Vérifié · ${NOM_ZONE}` : NOM_ZONE}
               </Text>
             </View>
-          )}
+          </Repliable>
         </View>
-        {replie && dispo && (
-          <View style={styles.dispoMini}>
-            <Text style={styles.dispoMiniTexte} maxFontSizeMultiplier={1.3}>
+        {dispo && (
+          <Animated.View style={[styles.dispoMini, styleDispoMini]}>
+            <Text style={styles.dispoMiniTexte} maxFontSizeMultiplier={1.3} numberOfLines={1}>
               Dispo ce soir
             </Text>
-          </View>
+          </Animated.View>
         )}
         <BoutonMenu />
       </View>
-      {!replie && (
-        <>
+      <Repliable progres={progres}>
+        <View style={styles.sousIdentite}>
           <Pressable onPress={() => router.push('/mes-sports')} accessibilityRole="button" accessibilityHint="Choisir mes sports">
             <Text style={styles.joue}>{phraseSports(sports)}</Text>
           </Pressable>
@@ -263,9 +321,9 @@ function CarteJoueur({
               <View style={[styles.bouleGlissiere, dispo && styles.bouleGlissiereActive]} />
             </View>
           </Pressable>
-        </>
-      )}
-    </View>
+        </View>
+      </Repliable>
+    </Animated.View>
   );
 }
 
@@ -422,77 +480,86 @@ function IconeChevronSecondaire() {
   return <IconeChevron couleur={c.texteSecondaire} taille={20} />;
 }
 
-/** Mes Catchs : les sessions jouées, en cartes photo qui défilent de côté */
-function BlocCatchs({ jouees, etat }: { jouees: Trace[]; etat: string }) {
+/** « Ton dernier Catch » : la dernière session jouée, avec qui, et de quoi la relancer d'un toucher */
+function BlocDernierCatch({ derniere, etat, moi }: { derniere: Trace | undefined; etat: string; moi: string }) {
   const styles = useStyles(creerStyles);
+  const c = useCouleurs();
+  const [prenoms, setPrenoms] = useState<string[]>([]);
+  const idDerniere = derniere?.id;
+
+  useEffect(() => {
+    if (!idDerniere) return;
+    let actif = true;
+    lireArrivees(idDerniere).then((lues) => {
+      if (actif) setPrenoms((lues ?? []).filter((a) => a.joueurId !== moi).map((a) => a.prenom));
+    });
+    return () => {
+      actif = false;
+    };
+  }, [idDerniere, moi]);
+
+  const modele = derniere ? modeleDepuisTrace(derniere) : null;
+  const avec = texteAvec(prenoms);
+
+  function relancer() {
+    if (!modele) return;
+    vibrer.selection();
+    router.navigate({ pathname: '/creer', params: { modele: JSON.stringify(modele) } });
+  }
+
   return (
     <View style={styles.bloc}>
-      <Text style={styles.titreBloc}>Mes Catchs{jouees.length ? ` · ${jouees.length}` : ''}</Text>
-      {jouees.length === 0 ? (
+      <Text style={styles.titreBloc}>Ton dernier Catch</Text>
+      {!derniere ? (
         etat === 'chargement' ? (
           <Chargement />
         ) : (
           <View style={styles.vide}>
             <Text style={styles.titreVide}>{etat === 'erreur' ? 'Pas de réseau' : 'Ton premier Catch t’attend'}</Text>
-            <Text style={styles.aideCentree}>
-              {etat === 'erreur' ? 'Tes Catchs s’afficheront dès que ça revient.' : 'Les sessions que tu joues s’afficheront ici.'}
-            </Text>
+            {etat === 'erreur' && <Text style={styles.aideCentree}>Ton dernier Catch s’affichera dès que ça revient.</Text>}
             {etat !== 'erreur' && <Bouton titre="Voir la carte" onPress={() => router.navigate('/')} />}
           </View>
         )
       ) : (
-        <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carrousel}>
-            {jouees.map((t) => (
-              <View key={t.id} style={styles.carteCatch} accessible accessibilityLabel={`${t.titre}, ${dateCourte(t.debut)}, ${t.lieu}`}>
-                <Image source={ImagesSports[t.sport]} style={styles.photoCatch} resizeMode="cover" />
-                <View style={styles.texteCatch}>
-                  <Text style={styles.ligneTitre} numberOfLines={1}>
-                    {t.titre}
-                  </Text>
-                  <Text style={styles.aide} numberOfLines={1}>
-                    {dateCourte(t.debut)}
-                    {t.organise ? ' · tu organisais' : ''}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        </>
-      )}
-    </View>
-  );
-}
-
-/** Mes sports : une pastille photo par sport, et « Ajouter » */
-function BlocSports({ sports }: { sports: Sport[] }) {
-  const styles = useStyles(creerStyles);
-  return (
-    <View style={styles.bloc}>
-      <Text style={styles.titreBloc}>Mes sports</Text>
-      <View style={styles.pastillesSports}>
-        {sports.map((s) => (
-          <Pressable
-            key={s}
-            accessibilityRole="button"
-            accessibilityHint="Modifier mes sports"
-            onPress={() => router.push('/mes-sports')}
-            style={({ pressed }) => [styles.pastilleSport, pressed && styles.presse]}>
-            <Image source={ImagesSports[s]} style={styles.rondSport} resizeMode="cover" />
-            <Text style={styles.pastilleSportTexte} maxFontSizeMultiplier={1.3}>
-              {ficheSport(s).nomTuile ?? ficheSport(s).nom}
+        <View style={styles.dernier} accessible accessibilityLabel={`${derniere.titre}, ${dateAvecJour(derniere.debut)}, ${derniere.lieu}${avec ? `, ${avec}` : ''}`}>
+          <View style={styles.photoDernier}>
+            <Image source={ImagesSports[derniere.sport]} style={styles.photoDernierImage} resizeMode="cover" />
+            <View style={styles.dateDernier}>
+              <Text style={styles.dateDernierTexte} maxFontSizeMultiplier={1.3}>
+                {dateAvecJour(derniere.debut)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.basDernier}>
+            <Text style={styles.titreDernier} numberOfLines={2}>
+              {derniere.titre} · {derniere.lieu}
             </Text>
-          </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/mes-sports')}
-          style={({ pressed }) => [styles.pastilleSport, styles.pastilleAjout, pressed && styles.presse]}>
-          <Text style={styles.pastilleAjoutTexte} maxFontSizeMultiplier={1.3}>
-            {sports.length ? '+ Ajouter' : '+ Choisir mes sports'}
-          </Text>
-        </Pressable>
-      </View>
+            {prenoms.length > 0 && (
+              <View style={styles.avecLigne}>
+                <View style={styles.avecRonds}>
+                  {prenoms.slice(0, 3).map((p, i) => (
+                    <View
+                      key={`${p}${i}`}
+                      style={[
+                        styles.avecRond,
+                        { backgroundColor: [c.avatar1, c.avatar2, c.avatar3, c.avatar4][i % 4] },
+                        i > 0 && styles.avecRondColle,
+                      ]}>
+                      <Text style={styles.avecRondTexte} maxFontSizeMultiplier={1}>
+                        {deuxLettres(p)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.aide} numberOfLines={1}>
+                  {avec}
+                </Text>
+              </View>
+            )}
+            {modele && <Bouton titre="Relancer cette session" onPress={relancer} style={styles.relancer} />}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -523,7 +590,9 @@ function optionsPote(p: Pote) {
 
 function ProfilConnecte({ compte }: { compte: Compte }) {
   const styles = useStyles(creerStyles);
-  const [replie, setReplie] = useState(false);
+  const progres = useSharedValue(0);
+  const distance = useSharedValue(100);
+  const { top } = useSafeAreaInsets();
   const [hauteurCarte, setHauteurCarte] = useState(220);
   const { traces, etat } = useHistorique();
   const potes = usePotes();
@@ -531,10 +600,13 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
   const { jouees } = separerTraces(traces);
   const sports = sportsDuProfil(traces, mesSports);
 
-  function defiler(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const voulu = e.nativeEvent.contentOffset.y > SEUIL_REPLI;
-    if (voulu !== replie) setReplie(voulu);
-  }
+  // La carte rétrécit exactement de ce qu'on fait défiler : le contenu reste collé dessous
+  useEffect(() => {
+    distance.set(Math.max(hauteurCarte - (top + HAUTEUR_REPLIEE), 60));
+  }, [hauteurCarte, top, distance]);
+  const defiler = useAnimatedScrollHandler((e) => {
+    progres.set(Math.min(1, Math.max(0, e.contentOffset.y / distance.get())));
+  });
 
   async function dispo() {
     vibrer.selection();
@@ -544,22 +616,21 @@ function ProfilConnecte({ compte }: { compte: Compte }) {
 
   return (
     <View style={[styles.fond, StyleSheet.absoluteFill]}>
-      <ScrollView
+      <Animated.ScrollView
         onScroll={defiler}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.contenu, { paddingTop: hauteurCarte + 16 }]}>
         <QuestionRejouer key={potes.question?.sessionId ?? 'aucune'} donnees={potes} />
         <BlocPotes donnees={potes} />
-        <BlocCatchs jouees={jouees} etat={etat} />
-        <BlocSports sports={sports} />
-      </ScrollView>
+        <BlocDernierCatch derniere={jouees[0]} etat={etat} moi={compte.id} />
+      </Animated.ScrollView>
       <CarteJoueur
         compte={compte}
         sports={sports}
         dispo={potes.dispo}
         onDispo={dispo}
-        replie={replie}
+        progres={progres}
         onMesure={setHauteurCarte}
       />
     </View>
@@ -616,19 +687,16 @@ const creerStyles = (c: Palette) =>
       left: 0,
       right: 0,
       paddingHorizontal: Espaces.marge,
-      paddingBottom: 16,
-      gap: 12,
       borderBottomLeftRadius: 26,
       borderBottomRightRadius: 26,
       // Couleur unie, plus de dégradé (audit du 27 novembre)
       backgroundColor: c.creerFin,
       boxShadow: c.ombreFlottante,
     },
-    carteJoueurRepliee: { paddingBottom: 10 },
+    sousIdentite: { paddingTop: 12, gap: 12 },
     identite: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     identiteTextes: { flex: 1, gap: 2 },
     prenom: { fontFamily: Polices.titre, fontSize: Tailles.titreSession, color: c.surCreer },
-    prenomReplie: { fontSize: Tailles.accent },
     verifie: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     verifieTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.surCreer },
     joue: { ...Polices.texteDemi, fontSize: Tailles.courant, color: c.surCreer },
@@ -641,17 +709,15 @@ const creerStyles = (c: Palette) =>
       backgroundColor: c.voileSurCreer,
     },
     monRond: {
-      width: 58,
-      height: 58,
-      borderRadius: 29,
+      flex: 1,
+      borderRadius: Rayons.pilule,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.surCreer,
     },
-    monRondPetit: { width: 36, height: 36, borderRadius: 18 },
     monRondPhoto: { overflow: 'hidden', backgroundColor: c.beige },
     photo: { width: '100%', height: '100%' },
-    rondAvecPhoto: { position: 'relative' },
+    rondAvecPhoto: { position: 'relative', flex: 1 },
     badgePhoto: {
       position: 'absolute',
       right: -4,
@@ -666,7 +732,6 @@ const creerStyles = (c: Palette) =>
       borderColor: c.surCreer,
     },
     monRondLettre: { fontFamily: Polices.titre, fontSize: Tailles.titreEcran, color: c.creerFin },
-    monRondLettrePetite: { fontSize: Tailles.accent },
     interrupteur: {
       alignSelf: 'flex-start',
       flexDirection: 'row',
@@ -762,37 +827,43 @@ const creerStyles = (c: Palette) =>
     vignette: { width: 72, height: 72, backgroundColor: c.fondPhoto },
     quandPote: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.rougeTexte },
 
-    // Catchs
-    carrousel: { gap: 10, paddingRight: 4 },
-    carteCatch: {
-      width: 150,
-      borderRadius: 16,
+    // Ton dernier Catch
+    dernier: {
+      borderRadius: 18,
       overflow: 'hidden',
       backgroundColor: c.carte,
       borderWidth: 1,
       borderColor: c.trait,
+      boxShadow: c.ombrePetite,
     },
-    photoCatch: { width: '100%', height: 90, backgroundColor: c.fondPhoto },
-    texteCatch: { padding: 10, gap: 2 },
-
-    // Sports
-    pastillesSports: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    pastilleSport: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      minHeight: Espaces.cibleTactile,
-      paddingLeft: 4,
-      paddingRight: 14,
+    photoDernier: { height: 110, backgroundColor: c.fondPhoto },
+    photoDernierImage: { width: '100%', height: '100%' },
+    dateDernier: {
+      position: 'absolute',
+      left: 12,
+      top: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: Rayons.pilule,
-      borderWidth: 1,
-      borderColor: c.trait,
-      backgroundColor: c.carte,
+      backgroundColor: c.fond,
     },
-    rondSport: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.fondPhoto },
-    pastilleSportTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.encre },
-    pastilleAjout: { paddingLeft: 14, borderStyle: 'dashed' },
-    pastilleAjoutTexte: { ...Polices.texteDemi, fontSize: Tailles.aide, color: c.texteSecondaire },
+    dateDernierTexte: { ...Polices.texteDemi, fontSize: Tailles.petit, color: c.encre },
+    basDernier: { padding: 14, gap: 12 },
+    titreDernier: { fontFamily: Polices.titre, fontSize: Tailles.texte, color: c.encre },
+    avecLigne: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    avecRonds: { flexDirection: 'row' },
+    avecRond: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: c.carte,
+    },
+    avecRondColle: { marginLeft: -8 },
+    avecRondTexte: { ...Polices.texteDemi, fontSize: Tailles.pastille, color: c.surAvatar },
+    relancer: { alignSelf: 'flex-start' },
 
     // Sans compte
     invite: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },

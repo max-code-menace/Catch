@@ -19,6 +19,11 @@ type Ligne = {
     debut: string;
     fin: string;
     organisateur_id: string;
+    commune: string;
+    lat: number;
+    lng: number;
+    joueurs: number;
+    debutants_bienvenus: boolean;
     annulee_le: string | null;
   } | null;
 };
@@ -30,7 +35,7 @@ async function lireHistorique(moi: string): Promise<Trace[] | null> {
   try {
     const { data, error } = await supabase
       .from('participations')
-      .select('sessions!inner(id, sport, titre, lieu, debut, fin, organisateur_id, annulee_le)')
+      .select('sessions!inner(id, sport, titre, lieu, debut, fin, organisateur_id, commune, lat, lng, joueurs, debutants_bienvenus, annulee_le)')
       .eq('joueur_id', moi)
       .returns<Ligne[]>();
     if (error || !data) return null;
@@ -45,6 +50,10 @@ async function lireHistorique(moi: string): Promise<Trace[] | null> {
         debut: new Date(s!.debut),
         fin: new Date(s!.fin),
         organise: s!.organisateur_id === moi,
+        commune: s!.commune,
+        position: { latitude: s!.lat, longitude: s!.lng },
+        joueurs: s!.joueurs,
+        debutants: s!.debutants_bienvenus,
       }));
   } catch {
     return null;

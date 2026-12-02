@@ -1,7 +1,7 @@
-import { usePathname } from "expo-router";
 import type { TabTriggerSlotProps } from "expo-router/ui";
-import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -89,6 +89,9 @@ export function Onglet({
       </View>
       <Text
         maxFontSizeMultiplier={1.3}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         style={[styles.titre, { color: couleur }]}
       >
         {titre}
@@ -102,8 +105,8 @@ type BoutonCreerProps = Omit<TabTriggerSlotProps, "ref"> & {
 };
 
 /**
- * Bouton « + Créer » rouge orangé, compact et centré au-dessus de la barre flottante.
- * Caché sur l'écran Créer lui-même (son bouton « Publier » prend la place) et sur Messages.
+ * Bouton « + » rond, au milieu de la barre (entre Mes sessions et Messages) :
+ * il dépasse un peu vers le haut pour montrer que c'est l'action principale.
  */
 export function BoutonCreer({
   isFocused,
@@ -114,37 +117,19 @@ export function BoutonCreer({
 }: BoutonCreerProps) {
   const c = useCouleurs();
   const styles = useStyles(creerStyles);
-  const { bottom } = useSafeAreaInsets();
   const echelle = useSharedValue(1);
   const styleAnime = useAnimatedStyle(() => ({
     transform: [{ scale: echelle.get() }],
   }));
 
-  // Visible seulement sur Carte, Mes sessions et Profil (pas sur Messages ni sur Créer)
-  // (Le contexte des onglets n'est pas fourni ici : il restait vide et cachait le bouton partout. On lit le chemin.)
-  const chemin = usePathname();
-  const surUnOngletAutorise = ["/", "/index", "/mes-sessions", "/profil"].includes(chemin);
-  if (isFocused || !surUnOngletAutorise) return null;
-
   return (
-    // Bande pleine largeur qui laisse passer les touchers : seul le bouton au milieu les prend
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.bandeCreer,
-        {
-          bottom:
-            Math.max(bottom, Mesures.margeBas) +
-            Mesures.hauteur +
-            Mesures.ecartCreer,
-        },
-      ]}
-    >
+    <View style={styles.emplacementCreer} pointerEvents="box-none">
       <PressableAnime
         accessibilityRole="button"
         accessibilityLabel="Créer une session"
+        accessibilityState={{ selected: !!isFocused }}
         onPressIn={(e) => {
-          echelle.set(withSpring(0.96, Ressorts.snappy));
+          echelle.set(withSpring(0.94, Ressorts.snappy));
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
@@ -154,16 +139,66 @@ export function BoutonCreer({
         style={[styles.creer, styleAnime]}
         {...props}
       >
-        <IconeCreer couleur={c.surCreer} taille={22} />
-        <Text maxFontSizeMultiplier={1.3} style={styles.creerTexte}>
-          Créer
-        </Text>
+        <IconeCreer couleur={c.surCreer} taille={26} />
       </PressableAnime>
     </View>
   );
 }
 
-/** Style de la pilule blanche flottante, à poser sur <TabList> dans src/app/_layout.tsx. */
+
+/** Chemin de la barre : une pilule avec une encoche arrondie au milieu, où se loge le bouton « + ». */
+function cheminBarre(largeur: number) {
+  const h = Mesures.hauteur;
+  const r = h / 2;
+  const cx = largeur / 2;
+  const demi = Mesures.encocheDemiLargeur;
+  const p = Mesures.encocheProfondeur;
+  const adouci = 26;
+  return [
+    `M ${r} 0`,
+    `H ${cx - demi}`,
+    `C ${cx - demi + adouci} 0, ${cx - 30} ${p}, ${cx} ${p}`,
+    `C ${cx + 30} ${p}, ${cx + demi - adouci} 0, ${cx + demi} 0`,
+    `H ${largeur - r}`,
+    `A ${r} ${r} 0 0 1 ${largeur} ${r}`,
+    `A ${r} ${r} 0 0 1 ${largeur - r} ${h}`,
+    `H ${r}`,
+    `A ${r} ${r} 0 0 1 0 ${r}`,
+    `A ${r} ${r} 0 0 1 ${r} 0`,
+    "Z",
+  ].join(" ");
+}
+
+/** Fond blanc de la barre (avec l'encoche), posé derrière la liste des onglets. */
+export function FondBarre() {
+  const c = useCouleurs();
+  const styles = useStyles(creerStyles);
+  const { bottom } = useSafeAreaInsets();
+  const [largeur, setLargeur] = useState(0);
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
+      style={[
+        styles.fondBarre,
+        { bottom: Math.max(bottom, Mesures.margeBas) },
+      ]}
+    >
+      {largeur > 0 && (
+        <Svg width={largeur} height={Mesures.hauteur}>
+          <Path
+            d={cheminBarre(largeur)}
+            fill={c.carte}
+            stroke={c.trait}
+            strokeWidth={1}
+          />
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+/** Style de la barre (transparente : son fond est dessiné par FondBarre), à poser sur <TabList> dans src/app/_layout.tsx. */
 export function useStyleBarre() {
   const styles = useStyles(creerStyles);
   const { bottom } = useSafeAreaInsets();
@@ -172,6 +207,23 @@ export function useStyleBarre() {
 
 const creerStyles = (c: Palette) =>
   StyleSheet.create({
+    fondBarre: {
+      position: "absolute",
+      left: Mesures.margeCotes,
+      right: Mesures.margeCotes,
+      height: Mesures.hauteur,
+      // L'ombre suit la forme dessinée (encoche comprise)
+      ...Platform.select<object>({
+        ios: {
+          shadowColor: c.encre,
+          shadowOpacity: 0.14,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+        },
+        web: { filter: `drop-shadow(0 6px 10px ${c.encre}24)` },
+        default: {},
+      }),
+    },
     barre: {
       position: "absolute",
       left: Mesures.margeCotes,
@@ -179,18 +231,13 @@ const creerStyles = (c: Palette) =>
       height: Mesures.hauteur,
       padding: 6,
       flexDirection: "row",
-      justifyContent: "space-between",
-      backgroundColor: c.carte,
-      borderRadius: Rayons.pilule,
-      borderWidth: 1,
-      borderColor: c.trait,
-      boxShadow: c.ombreFlottante,
+      alignItems: "stretch",
     },
     onglet: {
       // Chaque onglet part de la largeur de son texte (« Mes sessions » est plus long), puis le reste est partagé
-      flexGrow: 1,
-      flexBasis: "auto",
-      paddingHorizontal: 10,
+      // Quatre onglets de même largeur : le « + » tombe pile au milieu
+      flex: 1,
+      paddingHorizontal: 0,
       alignItems: "center",
       justifyContent: "center",
       gap: 2,
@@ -226,28 +273,22 @@ const creerStyles = (c: Palette) =>
       borderRadius: Rayons.pilule,
     },
     titre: { ...Polices.texteMoyen, fontSize: Tailles.micro },
-    bandeCreer: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      alignItems: "center",
+    // Place réservée au milieu de la barre ; le rond dépasse vers le haut, dans l'encoche
+    emplacementCreer: {
+      width: Mesures.emplacementCreer,
+      height: "100%",
     },
     creer: {
+      position: "absolute",
+      alignSelf: "center",
+      top: -(Mesures.saillieCreer + 6),
+      width: Mesures.hauteurCreer,
       height: Mesures.hauteurCreer,
-      paddingLeft: 22,
-      paddingRight: 26,
-      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
       borderRadius: Rayons.pilule,
       // Couleur unie, plus de dégradé (audit du 27 novembre)
       backgroundColor: c.creerFin,
-      boxShadow: c.ombreFlottante,
-    },
-    creerTexte: {
-      ...Polices.texteDemi,
-      fontSize: Tailles.accent,
-      color: c.surCreer,
+      boxShadow: c.ombrePetite,
     },
   });

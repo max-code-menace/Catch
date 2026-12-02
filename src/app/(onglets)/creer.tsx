@@ -172,7 +172,7 @@ export default function Creer() {
   const defilement = useRef<ScrollViewInstance>(null);
   const lieux = useLieuxSport();
   // « Lancer une session ici » depuis la fiche d'un lieu, « On y va ensemble » depuis un événement
-  const params = useLocalSearchParams<{ lieu?: string; sport?: string; evenement?: string }>();
+  const params = useLocalSearchParams<{ lieu?: string; sport?: string; evenement?: string; modele?: string }>();
   const evenements = useEvenements();
   const [evenementId, setEvenementId] = useState<string | null>(null);
   const evenement = evenements.find((e) => e.id === evenementId);
@@ -216,6 +216,10 @@ export default function Creer() {
 
   function relancer(m: Modele) {
     vibrer.selection();
+    appliquer(m);
+  }
+
+  function appliquer(m: Modele) {
     setSport(m.sport);
     setJoueurs(m.joueurs);
     setDuree(m.duree);
@@ -280,6 +284,21 @@ export default function Creer() {
   useEffect(() => {
     if (demandeTraitee) router.setParams({ lieu: undefined, sport: undefined });
   }, [demandeTraitee]);
+
+  // « Relancer cette session » depuis le Profil : le modèle arrive en paramètre, appliqué une seule fois
+  const [modeleTraite, setModeleTraite] = useState<string | null>(null);
+  if (!params.modele && modeleTraite) setModeleTraite(null);
+  if (params.modele && params.modele !== modeleTraite) {
+    setModeleTraite(params.modele);
+    try {
+      appliquer(JSON.parse(params.modele) as Modele);
+    } catch {
+      // paramètre illisible : l'écran reste tel quel
+    }
+  }
+  useEffect(() => {
+    if (modeleTraite) router.setParams({ modele: undefined });
+  }, [modeleTraite]);
 
   // Même principe pour un événement : sport, heure de départ et lieu de départ remplis, une seule fois
   const [evenementTraite, setEvenementTraite] = useState<string | null>(null);

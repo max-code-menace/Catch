@@ -12,6 +12,11 @@ export type Trace = {
   fin: Date;
   /** C'est moi qui l'organise */
   organise: boolean;
+  /** De quoi la relancer (absent si la lecture ne les a pas donnés) */
+  commune?: string;
+  position?: { latitude: number; longitude: number };
+  joueurs?: number;
+  debutants?: boolean;
 };
 
 export type StatsProfil = {
@@ -130,4 +135,37 @@ export function sportsDuProfil(traces: { sport: Sport }[], choisis: Sport[]) {
   for (const t of traces) compte.set(t.sport, (compte.get(t.sport) ?? 0) + 1);
   const vus = [...compte.entries()].sort((a, b) => b[1] - a[1]).map(([sport]) => sport);
   return [...vus, ...choisis.filter((s) => !vus.includes(s))];
+}
+
+const DUREES_PERMISES = [60, 90, 120, 180];
+
+/** Ce que « Relancer » reprend d'une session jouée : même sport, même lieu, même heure, même durée (la plus proche permise) */
+export function modeleDepuisTrace(t: Trace) {
+  if (!t.position || !t.joueurs) return null;
+  const minutes = Math.round((t.fin.getTime() - t.debut.getTime()) / 60_000);
+  const duree = DUREES_PERMISES.reduce((a, b) => (Math.abs(b - minutes) < Math.abs(a - minutes) ? b : a));
+  return {
+    sport: t.sport,
+    joueurs: t.joueurs,
+    duree,
+    debutants: t.debutants ?? true,
+    lieu: { position: t.position, nom: t.lieu, commune: t.commune ?? '' },
+    heure: { heures: t.debut.getHours(), minutes: t.debut.getMinutes() },
+  };
+}
+
+/** « avec Lucas, Sarah et Karim » (trois prénoms au plus), « avec Lucas et 4 autres » ; vide si personne d'autre */
+export function texteAvec(prenoms: string[]) {
+  const noms = prenoms.map((p) => p.trim()).filter(Boolean);
+  if (noms.length === 0) return '';
+  if (noms.length === 1) return `avec ${noms[0]}`;
+  if (noms.length <= 3) return `avec ${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`;
+  return `avec ${noms[0]}, ${noms[1]} et ${noms.length - 2} autres`;
+}
+
+const JOURS_LONGS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+
+/** « Samedi 28 nov. » */
+export function dateAvecJour(date: Date) {
+  return `${JOURS_LONGS[date.getDay()]} ${dateCourte(date)}`;
 }
